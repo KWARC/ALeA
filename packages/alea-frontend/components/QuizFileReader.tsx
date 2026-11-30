@@ -2,14 +2,15 @@ import { FTML } from '@flexiformal/ftml';
 import { Box, Alert } from '@mui/material';
 import { FTMLProblemWithSolution, FTMLProblemWithSubProblems } from '@alea/spec';
 import React, { useState } from 'react';
-function quizHasSubProblems(quiz: FTML.Quiz): boolean {
-  let found = false;
+// Sub-problems are marked in the problem's HTML with a `data-ftml-subproblem` attribute.
+const SUBPROBLEM_ATTRIBUTE = 'data-ftml-subproblem';
+
+function getProblemsWithSubProblems(quiz: FTML.Quiz): string[] {
+  const found: string[] = [];
   function checkElement(element: FTML.QuizElement) {
     if (element.type === 'Problem') {
       const problem = element as FTMLProblemWithSubProblems;
-      if (problem.subProblems && problem.subProblems.length > 0) {
-        found = true;
-      }
+      if (problem.html?.includes(SUBPROBLEM_ATTRIBUTE)) found.push(problem.uri);
     }
     if (element.type === 'Section') {
       element.elements?.forEach(checkElement);
@@ -18,6 +19,7 @@ function quizHasSubProblems(quiz: FTML.Quiz): boolean {
   quiz.elements.forEach(checkElement);
   return found;
 }
+
 function getProblemsFromQuiz(quiz: FTML.Quiz): Record<string, FTMLProblemWithSolution> {
   const result: Record<string, FTMLProblemWithSolution> = {};
   function findSubProblem(str1: string, str2: string) {
@@ -82,8 +84,16 @@ export function QuizFileReader({
         console.log(parsedJson);
         // Check if the parsed content is a valid JSON object before updating the state
         if (typeof parsedJson === 'object' && parsedJson !== null) {
-          if (quizHasSubProblems(parsedJson) && !allowSubproblems) {
-            setErrorMessage('Subproblems are not supported in this quiz.');
+          const problemsWithSubProblems = allowSubproblems
+            ? []
+            : getProblemsWithSubProblems(parsedJson);
+          if (problemsWithSubProblems.length > 0) {
+            const names = problemsWithSubProblems
+              .map((uri) => new URLSearchParams(uri.split('?')[1] ?? '').get('d') ?? uri)
+              .join(', ');
+            setErrorMessage(
+              `Upload rejected: quizzes do not support sub-problems. Remove sub-problems from these problems and upload again: ${names}`
+            );
             if (setHasSubproblemError) {
               setHasSubproblemError(true);
             }
