@@ -402,8 +402,8 @@ function AnswerAccepter({
   const unsavedAnswerId = getUnsavedAnswerId(masterProblemId, problemId);
   const shouldRenderMasterSolution =
     showMasterSolution &&
-    !!answer &&
-    (isFrozen || isAnswerGraded || (revealSolutionOnSave && hasSavedAnswer));
+    (isFrozen ||
+      (!!answer?.trim() && (isAnswerGraded || (revealSolutionOnSave && hasSavedAnswer))));
 
   useEffect(() => {
     setAnswer(getAnswerValue(name, serverAnswer));
@@ -454,7 +454,7 @@ function AnswerAccepter({
   return (
     <Box display="flex" alignItems="flex-start">
       <Box flexGrow={1}>
-        {(isFrozen || isAnswerGraded) && answer ? (
+        {(isFrozen || isAnswerGraded) && (answer?.trim() || isFrozen) ? (
           <Tooltip title={isAnswerGraded ? 'Already graded' : ''} arrow placement="top">
             <Box sx={problemDisplayStyles.frozenAnswerBox}>
               <Box sx={problemDisplayStyles.frozenAnswerLabel}>
@@ -463,13 +463,19 @@ function AnswerAccepter({
                 </Typography>
               </Box>
               <Box sx={problemDisplayStyles.frozenAnswerContent}>
-                <MdEditor
-                  name={name}
-                  editingEnabled={false}
-                  placeholder={'...'}
-                  value={answer}
-                  onValueChange={onAnswerChange}
-                />
+                {answer?.trim() ? (
+                  <MdEditor
+                    name={name}
+                    editingEnabled={false}
+                    placeholder={'...'}
+                    value={answer}
+                    onValueChange={onAnswerChange}
+                  />
+                ) : (
+                  <Typography variant="body2" color="text.secondary" fontStyle="italic">
+                    No answer submitted
+                  </Typography>
+                )}
               </Box>
               <MasterSolutionDisplay
                 problemId={problemId}
