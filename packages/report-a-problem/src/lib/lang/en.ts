@@ -27,5 +27,7 @@ export const en = {
   nameShared: 'Your name ($1) will be shared.',
   anonymousRegret: 'Posting anonymously will make it impossible for us to follow-up or thank you.',
   createIssue: 'Create Issue',
-  cancel: 'Cancel'
+  cancel: 'Cancel',
+  createIssueFailed:
+    'We could not create the issue. Please try again later.'
 };

@@ -1,6 +1,7 @@
 import { handleViewSource } from '@alea/stex-react-renderer';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import {
+  Alert,
   Box,
   Button,
   Checkbox,
@@ -43,12 +44,14 @@ export function ReportProblemDialog({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState(false);
   const [postAnonymously, setPostAnonymously] = useState(false);
   const { user } = useCurrentUser();
   const userName = user?.fullName || '';
   const descRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (open) setCreateError(false);
     if (open && descRef.current) {
       setTimeout(() => descRef.current?.focus(), 100);
     }
@@ -140,6 +143,11 @@ export function ReportProblemDialog({
           {!postAnonymously && !!userName && t.nameShared.replace('$1', userName)}
           {postAnonymously && !!userName && t.anonymousRegret}
         </i>
+        {createError && (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            {t.createIssueFailed}
+          </Alert>
+        )}
       </DialogContent>
       <DialogActions>
         <Button disabled={isCreating} onClick={() => setOpen(false)}>
@@ -149,6 +157,7 @@ export function ReportProblemDialog({
           disabled={anyError || isCreating}
           onClick={async () => {
             setIsCreating(true);
+            setCreateError(false);
             try {
               const issueLink = await createNewIssue(
                 getIssueTitle(title, description),
@@ -157,14 +166,19 @@ export function ReportProblemDialog({
                 context,
                 postAnonymously ? '' : userName
               );
+              if (!issueLink) {
+                setCreateError(true);
+                alert(t.createIssueFailed);
+                return;
+              }
               onCreateIssue(issueLink);
+              setOpen(false);
             } catch (e) {
               console.error(e);
-              alert('We encountered an error: ' + e);
-              onCreateIssue('');
+              setCreateError(true);
+              alert(t.createIssueFailed);
             } finally {
               setIsCreating(false);
-              setOpen(false);
             }
           }}
           autoFocus
