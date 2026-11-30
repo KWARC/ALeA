@@ -42,9 +42,12 @@ export default async function handler(
 
   if (!sentRequests) return;
 
-  // TODO: should not select *
+  // Explicit columns (matching StudyBuddy). `email` is removed below unless users are connected.
   const allStudybuddies: StudyBuddy[] = await executeAndEndSet500OnError(
-    'SELECT * FROM StudyBuddyUsers WHERE NOT userId=? AND courseId=? AND instanceId=? AND institutionId=? AND active=?',
+    `SELECT userId, userName, intro, studyProgram, email, semester, meetType, languages, active,
+            dayPreference, courseId
+     FROM StudyBuddyUsers
+     WHERE NOT userId=? AND courseId=? AND instanceId=? AND institutionId=? AND active=?`,
     [userId, courseId, instanceId, institutionId, true],
     res
   );

@@ -338,6 +338,9 @@ export const de = {
     introLabel: 'Stellen Sie sich vor',
     studyProgramLabel: 'Studiengang (z. B. Master in Informatik)',
     semesterLabel: 'Semester #',
+    userIdLabel: 'Benutzer-ID',
+    userIdWarning:
+      'Ihre Benutzer-ID ist für andere Teilnehmende der Lerngruppensuche in diesem Kurs zusammen mit Ihrem Namen und Profil sichtbar.',
     nameLabel: 'Name',
     emailLabel: 'E-Mail (z. B. you@fau.de)',
     preferredDays: 'Bevorzugte Tage für ein Treffen',

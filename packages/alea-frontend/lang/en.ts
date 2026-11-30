@@ -363,6 +363,9 @@ export const en = {
     introLabel: 'Introduce yourself',
     studyProgramLabel: 'Study program (e.g. Masters in Computer Science)',
     semesterLabel: 'Semester #',
+    userIdLabel: 'User ID',
+    userIdWarning:
+      'Your User ID is visible to other study buddy participants in this course, together with your name and profile.',
     nameLabel: 'Name',
     emailLabel: 'E-Mail (e.g. you@fau.de)',
     preferredDays: 'Preferred days to meet',

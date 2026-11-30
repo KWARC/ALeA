@@ -27,6 +27,18 @@ export function StudyBuddyForm({
   const userName = user?.fullName ?? '';
   return (
     <Box>
+      <Box display="flex" alignItems="center">
+        <TextField
+          label={t.userIdLabel}
+          value={user?.userId ?? ''}
+          disabled
+          fullWidth
+          sx={{ my: '0.5rem', mr: '0.5rem' }}
+        />
+        <Tooltip title={<span style={{ fontSize: 'medium' }}>{t.userIdWarning}</span>}>
+          <InfoOutlined />
+        </Tooltip>
+      </Box>
       <TextField label={t.nameLabel} value={userName}/>
       <Box display="flex" alignItems="center">
         <TextField
