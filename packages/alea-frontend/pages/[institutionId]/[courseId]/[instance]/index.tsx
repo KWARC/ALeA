@@ -69,6 +69,7 @@ import { MoreResourcesAccordion } from '../../../../components/MoreResourcesAcco
 import { PersonalCalendarSection } from '../../../../components/PersonalCalendar';
 import { RecordedSyllabus } from '../../../../components/RecordedSyllabus';
 import { RouteErrorDisplay } from '../../../../components/RouteErrorDisplay';
+import { useEnrollmentConsent } from '../../../../components/EnrollmentConsentDialog';
 import { handleEnrollment, handleUnEnrollment } from '../../../../components/courseHelpers';
 import { useCheckAccess } from '../../../../hooks/auth/useCheckAccess';
 import { useRouteValidation } from '../../../../hooks/useRouteValidation';
@@ -698,6 +699,7 @@ const CourseHomePage: NextPage = () => {
   const [seriesId, setSeriesId] = useState<string>('');
 
   const queryClient = useQueryClient();
+  const { confirmEnroll, consentDialog } = useEnrollmentConsent();
   useEffect(() => {
     if (!courseId || !currentTerm) return;
 
@@ -829,6 +831,7 @@ const CourseHomePage: NextPage = () => {
     if (!userId || !courseId || !currentTerm) {
       return router.push('/login');
     }
+    if (!(await confirmEnroll())) return;
     const enrollmentSuccess = await handleEnrollment(userId, courseId, currentTerm);
     if (enrollmentSuccess) {
       queryClient.invalidateQueries({
@@ -981,6 +984,7 @@ const CourseHomePage: NextPage = () => {
           )}
         </Box>
         <InstructorDetails details={instructorDetails} />
+        {consentDialog}
         {enrolled === false && !isSemesterOver && (
           <Box
             sx={{

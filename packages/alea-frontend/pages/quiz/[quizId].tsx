@@ -21,6 +21,7 @@ import { useEffect, useState } from 'react';
 import { ForceFauLogin } from '../../components/ForceFAULogin';
 import { getLocaleObject } from '../../lang/utils';
 import MainLayout from '../../layouts/MainLayout';
+import { useEnrollmentConsent } from '../../components/EnrollmentConsentDialog';
 import { handleEnrollment } from '../../components/courseHelpers';
 import { useCurrentUser } from '@alea/react-utils';
 
@@ -120,10 +121,12 @@ const QuizPage: NextPage = () => {
 
   const [forceFauLogin, setForceFauLogin] = useState(false);
   const { user } = useCurrentUser();
+  const { confirmEnroll, consentDialog } = useEnrollmentConsent();
 
   const enrollInCourse = async () => {
     const userId = user?.userId;
     if (!userId || !courseId || !instanceId) return;
+    if (!(await confirmEnroll())) return;
     const enrollmentSuccess = await handleEnrollment(userId, courseId, instanceId);
     setIsEnrolled(enrollmentSuccess);
   };
@@ -231,6 +234,7 @@ const QuizPage: NextPage = () => {
             {q.getEnrolled}
             <SchoolIcon />
           </Button>
+          {consentDialog}
         </Box>
       </MainLayout>
     );

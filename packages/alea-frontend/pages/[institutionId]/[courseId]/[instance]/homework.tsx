@@ -11,6 +11,7 @@ import { RouteErrorDisplay } from '../../../../components/RouteErrorDisplay';
 import { CourseNotFound } from '../../../../components/CourseNotFound';
 import { ForceFauLogin } from '../../../../components/ForceFAULogin';
 import HomeworkPerformanceTable from '../../../../components/HomeworkPerformanceTable';
+import { useEnrollmentConsent } from '../../../../components/EnrollmentConsentDialog';
 import { handleEnrollment } from '../../../../components/courseHelpers';
 import { useRouteValidation } from '../../../../hooks/useRouteValidation';
 import { getLocaleObject } from '../../../../lang/utils';
@@ -18,6 +19,7 @@ import MainLayout from '../../../../layouts/MainLayout';
 
 const HomeworkPage: NextPage = () => {
   const router = useRouter();
+  const { confirmEnroll, consentDialog } = useEnrollmentConsent();
   const {
     institutionId,
     courseId,
@@ -89,6 +91,7 @@ const HomeworkPage: NextPage = () => {
 
   const enrollInCourse = async () => {
     if (!userId || !courseId || !currentTerm) return router.push('/login');
+    if (!(await confirmEnroll())) return;
     const enrollmentSuccess = await handleEnrollment(userId, courseId, currentTerm);
     if (enrollmentSuccess) setIsEnrolled(true);
   };
@@ -96,6 +99,7 @@ const HomeworkPage: NextPage = () => {
   return (
     <MainLayout title={(courseId || '').toUpperCase() + ` ${tHome.courseThumb.homeworks} | ALeA`}>
       <Box maxWidth="900px" m="auto" px="10px">
+        {consentDialog}
         {enrolled === false && <Alert severity="info">{q.enrollmentMessage}</Alert>}
         <Box sx={{ display: 'flex', justifyContent: 'space-between', m: '30px 0 15px' }}>
           <Typography variant="h4">{t.homeworkDashboard}</Typography>

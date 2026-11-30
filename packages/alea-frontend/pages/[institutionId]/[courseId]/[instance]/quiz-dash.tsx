@@ -21,6 +21,7 @@ import { RouteErrorDisplay } from '../../../../components/RouteErrorDisplay';
 import { CourseNotFound } from '../../../../components/CourseNotFound';
 import { ForceFauLogin } from '../../../../components/ForceFAULogin';
 import QuizPerformanceTable from '../../../../components/QuizPerformanceTable';
+import { useEnrollmentConsent } from '../../../../components/EnrollmentConsentDialog';
 import { handleEnrollment } from '../../../../components/courseHelpers';
 import { useRouteValidation } from '../../../../hooks/useRouteValidation';
 import { getLocaleObject } from '../../../../lang/utils';
@@ -145,6 +146,7 @@ const PRACTICE_QUIZ_INFO: Record<
 
 const QuizDashPage: NextPage = () => {
   const router = useRouter();
+  const { confirmEnroll, consentDialog } = useEnrollmentConsent();
   const {
     institutionId,
     courseId,
@@ -225,6 +227,7 @@ const QuizDashPage: NextPage = () => {
 
   const enrollInCourse = async () => {
     if (!userId || !courseId) return router.push('/login');
+    if (!(await confirmEnroll())) return;
     const enrollmentSuccess = await handleEnrollment(userId, courseId, currentTerm);
     setIsEnrolled(enrollmentSuccess);
   };
@@ -242,6 +245,7 @@ const QuizDashPage: NextPage = () => {
   return (
     <MainLayout title={(courseId || '').toUpperCase() + ` ${tHome.courseThumb.quizzes} | VoLL-KI`}>
       <Box fragment-uri={notes} fragment-kind="Section" maxWidth="900px" m="auto" px="10px">
+        {consentDialog}
         {enrolled === false && <Alert severity="info">{t.enrollmentMessage}</Alert>}
         <Box sx={{ display: 'flex', justifyContent: 'space-between', m: '30px 0 15px' }}>
           <Typography variant="h4">{t.quizDashboard}</Typography>
