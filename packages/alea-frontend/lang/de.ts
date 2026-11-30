@@ -539,12 +539,16 @@ export const de = {
     refreshCalendarCode: 'Code erneuern',
     cancelCalendarRefresh: 'Abbrechen',
     calendarRefreshConfirmation:
-      'Der alte Link wird ungültig. Du musst den Kalender mit dem neuen Link erneut abonnieren.',
-    calendarCodeRefreshed: 'Code erneuert. Kopiere den neuen Link, um dein Abonnement zu aktualisieren.',
+      'Der alte Link wird ungültig. Sie müssen den Kalender mit dem neuen Link erneut abonnieren.',
+    calendarCodeRefreshed:
+      'Code erneuert. Kopieren Sie den neuen Link, um Ihr Abonnement zu aktualisieren.',
     calendarLinkCopied: 'Kalenderlink kopiert.',
-    calendarManualCopy: 'Automatisches Kopieren ist nicht verfügbar. Kopiere diesen Link manuell.',
-    calendarLinkError: 'Der Kalenderlink konnte nicht abgerufen werden. Versuche es erneut.',
-    calendarRefreshError: 'Der Kalendercode konnte nicht erneuert werden. Versuche es erneut.',
+    calendarManualCopy:
+      'Automatisches Kopieren ist nicht verfügbar. Kopieren Sie diesen Link manuell.',
+    calendarLinkError:
+      'Der Kalenderlink konnte nicht abgerufen werden. Bitte versuchen Sie es erneut.',
+    calendarRefreshError:
+      'Der Kalendercode konnte nicht erneuert werden. Bitte versuchen Sie es erneut.',
     tutorialSchedule: 'Tutorienplan',
     lecturesNotStarted: 'Die Vorlesungen haben noch nicht begonnen.',
     lecturesOver: 'Die Vorlesungen sind für dieses Semester vorbei.',
@@ -553,9 +557,11 @@ export const de = {
     tutorialsOver: 'Die Tutorien sind für dieses Semester vorbei.',
     upcomingTutorial: 'Bevorstehendes Tutorium: {{date}}',
     tutorialCancelledNotice: 'Tutorium abgesagt am {{date}}',
-    howToUse: 'So verwendest du es',
-    howToUseHintGoogle: `Öffne Google Kalender → klicke auf "+" neben "Weitere Kalender" → wähle "Aus URL" → füge den Link ein.`,
-    howToUseHintApple: `Öffne Apple Kalender → Datei → Neues Kalenderabonnement → füge den Link ein → klicke auf OK.`,
+    howToUse: 'So verwenden Sie es',
+    howToUseHintGoogle:
+      'Öffnen Sie Google Kalender → klicken Sie auf "+" neben "Weitere Kalender" → wählen Sie "Aus URL" → fügen Sie den Link ein.',
+    howToUseHintApple:
+      'Öffnen Sie Apple Kalender → Datei → Neues Kalenderabonnement → fügen Sie den Link ein → klicken Sie auf OK.',
   },
 
   courseInfo: {
