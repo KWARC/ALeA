@@ -29,5 +29,5 @@ export const en = {
   createIssue: 'Create Issue',
   cancel: 'Cancel',
   createIssueFailed:
-    'We could not create the issue. Please try again later.'
+    "We couldn't create the issue. Please try again later."
 };
