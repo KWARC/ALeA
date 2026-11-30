@@ -21,7 +21,7 @@ export function EnrollmentConsentDialog({
     <Dialog open={open} onClose={onCancel} maxWidth="sm" fullWidth>
       <DialogTitle>Information shared with instructors</DialogTitle>
       <DialogContent>
-        <DialogContentText component="div">
+        <DialogContentText component="div" sx={{ color: 'text.primary' }}>
           By enrolling, the following information will be shared with the instructors of this course
           and their staff:
           <ul>
