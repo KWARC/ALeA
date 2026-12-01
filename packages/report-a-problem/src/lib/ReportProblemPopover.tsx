@@ -74,7 +74,7 @@ export function ReportProblemPopover(props: Props) {
 
   const [snackBarOpen, setSnackbarOpen] = useState(false);
   const [newIssueUrl, setNewIssueUrl] = useState('');
-  const [isPrivate, setIsPrivate] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(true);
 
   const validContextForComments = isValidContextForComments(context);
   const validSelectedContextForComments = isValidContextForComments(selectedContext);
@@ -95,7 +95,7 @@ export function ReportProblemPopover(props: Props) {
                 <IconButton
                   sx={{ ...buttonProps('secondary.main'), ml: '5px' }}
                   onClick={() => {
-                    setIsPrivate(false);
+                    setIsPrivate(true);
                     setSelectedText(textContent.trim());
                     setSelectedContext(context);
                     setNcdOpen(true);
