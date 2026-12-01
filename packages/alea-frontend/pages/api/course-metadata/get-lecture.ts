@@ -40,7 +40,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     courseId,
     instanceId,
     lectureSchedule: omitTutorName(lectureSchedule),
-    tutorialSchedule: omitTutorName(tutorialSchedule),
+    tutorialSchedule: tutorialSchedule,
     hasHomework,
     hasQuiz,
     seriesId: result[0].seriesId,

@@ -251,6 +251,8 @@ function CourseScheduleSection({
             endTime: item.lectureEndTime ?? item.endTime ?? '',
             venue: item.venue,
             venueLink: item.venueLink,
+            tutorName: item.tutorName,
+            tutorEmail: item.tutorEmail,
             comments: item.comments,
             cancelledDates: Array.isArray(item.cancelledDates) ? item.cancelledDates : undefined,
           });
@@ -578,6 +580,22 @@ function CourseScheduleSection({
                               entry.venue
                             )}
                           </Typography>
+                          {entry.tutorName && (
+                            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                              👤 {entry.tutorName}
+                              {entry.tutorEmail && (
+                                <>
+                                  {' · '}
+                                  <Link
+                                    href={`mailto:${entry.tutorEmail}`}
+                                    style={{ textDecoration: 'underline' }}
+                                  >
+                                    {entry.tutorEmail}
+                                  </Link>
+                                </>
+                              )}
+                            </Typography>
+                          )}
                           {entry.comments && (
                             <Typography
                               variant="body2"

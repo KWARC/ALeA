@@ -84,7 +84,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         })
       : entries;
   data.lectureSchedule = omitTutorName(data.lectureSchedule);
-  data.tutorialSchedule = omitTutorName(data.tutorialSchedule);
+  // data.tutorialSchedule = omitTutorName(data.tutorialSchedule);
 
   res.status(200).json(data);
 }

@@ -6,6 +6,7 @@ export interface LectureSchedule {
   lectureStartTime: string;
   lectureEndTime: string;
   tutorName?: string;
+  tutorEmail?: string;
   comments?: string;
   cancelledDates?: string[];
   hasQuiz?: boolean;
@@ -82,6 +83,7 @@ export interface LectureScheduleItem {
   venue?: string;
   venueLink?: string;
   tutorName?: string;
+  tutorEmail?: string;
   comments?: string;
   cancelledDates?: string[];
 }
@@ -140,10 +142,7 @@ export async function updateHasQuiz(
 export async function updateCheatsheetConfig(
   data: Pick<CourseMetadata, 'courseId' | 'instanceId'> & { config: Partial<CheatsheetConfig> }
 ): Promise<{ success: boolean }> {
-  const response = await axios.post(
-    `${COURSE_METADATA_BASE_URL}/update-cheatsheet-config`,
-    data
-  );
+  const response = await axios.post(`${COURSE_METADATA_BASE_URL}/update-cheatsheet-config`, data);
   return response.data;
 }
 
