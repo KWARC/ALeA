@@ -11,6 +11,7 @@ import { useRouter } from 'next/router';
 import { useContext, useEffect, useState } from 'react';
 import { Header } from '../components/Header';
 import { CourseHeader } from '../components/CourseHeader';
+import { SimpleHighlighter } from '../components/highlighter/SimpleHighlighter';
 import { useAllCourses } from '../hooks/useAllCourses';
 import { getLocaleObject } from '../lang/utils';
 function SessionResetSlider() {
@@ -182,6 +183,7 @@ export default function MainLayout({
       <main style={{ flexGrow: 1 }}>
         <Header />
         <ReportProblemPopover />
+        <SimpleHighlighter />
         {!hideCourseHeader && courseInfo && (
           <CourseHeader
             courseName={courseInfo.courseName}
