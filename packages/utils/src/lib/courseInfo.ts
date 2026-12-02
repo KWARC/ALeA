@@ -137,6 +137,7 @@ export interface LectureEntry {
   venue?: string;
   venueLink?: string;
   tutorName?: string;
+  tutorEmail?: string;
   comments?: string;
 }
 

@@ -79,12 +79,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     Array.isArray(entries)
       ? entries.map((entry) => {
           if (!entry || typeof entry !== 'object') return entry;
-          const { tutorName: _tutorName, ...rest } = entry as Record<string, unknown>;
+          const {
+            tutorName: _tutorName,
+            tutorEmail: _tutorEmail,
+            comments: _comments,
+            ...rest
+          } = entry as Record<string, unknown>;
           return rest;
         })
       : entries;
   data.lectureSchedule = omitTutorName(data.lectureSchedule);
-  data.tutorialSchedule = omitTutorName(data.tutorialSchedule);
 
   res.status(200).json(data);
 }
