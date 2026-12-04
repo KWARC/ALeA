@@ -6,12 +6,19 @@ import { loadTest } from './loadTest';
 import { fillIdmEmailsFromMapping } from './fillIdmEmailsFromMapping';
 import { rewriteIdmUsersFromMapping } from './rewriteIdmUsersFromMapping';
 import { summarizeIdmRewriteReport } from './summarizeIdmRewriteReport';
+import { syncQuizResultsToLmp } from './syncQuizResultsToLmp';
 import { wipeAnonAccounts } from './wipeAnonAccounts';
 //import { quizLmsInfoWriter } from './quizLmsInfoWriter';
 //import { exportGradingToCsv } from './exportGradingToCsv';
 //import { updateGradingDatabase } from './updateGradingDatabase';
 
 switch (process.env.SCRIPT_NAME) {
+  case 'syncQuizResultsToLmp':
+    syncQuizResultsToLmp().catch((err) => {
+      console.error(err.message);
+      process.exitCode = 1;
+    });
+    break;
   case 'checkIdmEmailMappingCoverage':
     checkIdmEmailMappingCoverage().catch((err) => {
       console.error(err);
