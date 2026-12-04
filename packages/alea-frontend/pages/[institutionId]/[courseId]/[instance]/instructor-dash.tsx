@@ -222,6 +222,7 @@ const InstructorDashPage: NextPage = () => {
 
   useEffect(() => {
     if (accessibleTabs === undefined) return;
+    if (!accessibleTabs.length) { router.replace('/'); return; }
     if (tab && accessibleTabs.includes(tab)) {
       setCurrentTabIdx(accessibleTabs.indexOf(tab));
     } else {
