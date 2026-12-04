@@ -31,7 +31,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const omitTutorName = (entries: any[]) =>
-    (Array.isArray(entries) ? entries : []).map(({ tutorName: _tutorName, ...rest }) => rest);
+    (Array.isArray(entries) ? entries : []).map(
+      ({ tutorName: _tutorName, tutorEmail: _tutorEmail, comments: _comments, ...rest }) => rest
+    );
 
   const hasHomework = !!(result[0].hasHomework ?? false);
   const hasQuiz = !!(result[0].hasQuiz ?? false);
@@ -40,7 +42,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     courseId,
     instanceId,
     lectureSchedule: omitTutorName(lectureSchedule),
-    tutorialSchedule: omitTutorName(tutorialSchedule),
+    tutorialSchedule: tutorialSchedule,
     hasHomework,
     hasQuiz,
     seriesId: result[0].seriesId,

@@ -56,6 +56,8 @@ const initialNewEntry: LectureScheduleUI = {
   lectureEndTime: '',
   venue: '',
   venueLink: '',
+  tutorName: '',
+  tutorEmail: '',
   comments: '',
   hasQuiz: false,
 };
@@ -183,7 +185,7 @@ const LectureScheduleTab: React.FC<LectureScheduleTabProps> = ({ courseId, insta
       const unsignedMinutes = Math.abs(editEntry.quizOffsetMinutes || 0);
       const direction = editEntry.quizOffsetDirection || 'before';
       const signedOffset = direction === 'before' ? -unsignedMinutes : unsignedMinutes;
-      const { quizOffsetDirection: _discard, tutorName: _tutorName, ...rest } = editEntry;
+      const { quizOffsetDirection: _discard, ...rest } = editEntry;
       const updatedEntry: LectureSchedule = {
         ...rest,
         quizOffsetMinutes: signedOffset,
@@ -238,6 +240,8 @@ const LectureScheduleTab: React.FC<LectureScheduleTabProps> = ({ courseId, insta
           lectureEndTime: entryToSave.lectureEndTime,
           venue: entryToSave.venue,
           venueLink: entryToSave.venueLink,
+          tutorName: entryToSave.tutorName,
+          tutorEmail: entryToSave.tutorEmail,
           comments: entryToSave.comments,
         };
       }
@@ -282,7 +286,7 @@ const LectureScheduleTab: React.FC<LectureScheduleTabProps> = ({ courseId, insta
   const periodMax = schedulePeriod.lectureEndDate?.slice(0, 10);
 
   const saveCancelledDates = async (entry: LectureSchedule, cancelledDates: string[]) => {
-    const { tutorName: _tutorName, ...entryWithoutTutor } = entry;
+    const { ...entryWithoutTutor } = entry;
     await updateLectureEntry({
       courseId,
       instanceId,
@@ -452,15 +456,31 @@ const LectureScheduleTab: React.FC<LectureScheduleTabProps> = ({ courseId, insta
               size="small"
               sx={{ width: 140 }}
             />
-
             {selectedScheduleType === 'tutorial' && (
-              <TextField
-                label={t.comments}
-                value={tutorialScheduleData.comments || ''}
-                onChange={(e) => handleFieldChange('comments', e.target.value)}
-                size="small"
-                sx={{ width: 120 }}
-              />
+              <>
+                <TextField
+                  label="Tutor Name"
+                  value={tutorialScheduleData.tutorName || ''}
+                  onChange={(e) => handleFieldChange('tutorName', e.target.value)}
+                  size="small"
+                  sx={{ width: 140 }}
+                />
+                <TextField
+                  label="Tutor Email"
+                  type="email"
+                  value={tutorialScheduleData.tutorEmail || ''}
+                  onChange={(e) => handleFieldChange('tutorEmail', e.target.value)}
+                  size="small"
+                  sx={{ width: 160 }}
+                />
+                <TextField
+                  label={t.comments}
+                  value={tutorialScheduleData.comments || ''}
+                  onChange={(e) => handleFieldChange('comments', e.target.value)}
+                  size="small"
+                  sx={{ width: 120 }}
+                />
+              </>
             )}
 
             <TextField
@@ -642,6 +662,7 @@ const LectureScheduleTab: React.FC<LectureScheduleTabProps> = ({ courseId, insta
 
               {selectedScheduleType === 'tutorial' && (
                 <>
+                  <TableCell>Tutor</TableCell>
                   <TableCell>{t.comments}</TableCell>
                   <TableCell>{t.selectCancelDate}</TableCell>
                 </>
@@ -678,6 +699,19 @@ const LectureScheduleTab: React.FC<LectureScheduleTabProps> = ({ courseId, insta
                   </TableCell>
                   {selectedScheduleType === 'tutorial' && (
                     <>
+                      <TableCell>
+                        {entry.tutorName && (
+                          <Typography variant="body2">
+                            {entry.tutorName}
+                            {entry.tutorEmail && (
+                              <Typography variant="caption" display="block" color="text.secondary">
+                                {entry.tutorEmail}
+                              </Typography>
+                            )}
+                          </Typography>
+                        )}
+                      </TableCell>
+
                       <TableCell>
                         {entry.comments && (
                           <Typography
@@ -807,13 +841,30 @@ const LectureScheduleTab: React.FC<LectureScheduleTabProps> = ({ courseId, insta
             onChange={(e) => setEditEntry((prev) => prev && { ...prev, venueLink: e.target.value })}
           />
           {selectedScheduleType === 'tutorial' && (
-            <TextField
-              label={t.comments}
-              value={editEntry?.comments || ''}
-              onChange={(e) =>
-                setEditEntry((prev) => prev && { ...prev, comments: e.target.value })
-              }
-            />
+            <>
+              <TextField
+                label="Tutor Name"
+                value={editEntry?.tutorName || ''}
+                onChange={(e) =>
+                  setEditEntry((prev) => prev && { ...prev, tutorName: e.target.value })
+                }
+              />
+              <TextField
+                label="Tutor Email"
+                type="email"
+                value={editEntry?.tutorEmail || ''}
+                onChange={(e) =>
+                  setEditEntry((prev) => prev && { ...prev, tutorEmail: e.target.value })
+                }
+              />
+              <TextField
+                label={t.comments}
+                value={editEntry?.comments || ''}
+                onChange={(e) =>
+                  setEditEntry((prev) => prev && { ...prev, comments: e.target.value })
+                }
+              />
+            </>
           )}
           <TextField
             label={t.startTime}
