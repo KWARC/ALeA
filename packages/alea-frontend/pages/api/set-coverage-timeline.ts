@@ -75,9 +75,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (action === 'upsert' && req.body.updatedEntry) {
       const updatedEntry = req.body.updatedEntry as LectureEntry;
+      const originalTimestamp_ms = req.body.originalTimestamp_ms as number | undefined;
 
       newSnaps = [
-        ...currentSnaps.filter((entry) => entry.timestamp_ms !== updatedEntry.timestamp_ms),
+        ...currentSnaps.filter(
+          (entry) =>
+            entry.timestamp_ms !== updatedEntry.timestamp_ms &&
+            (originalTimestamp_ms === undefined ||
+              entry.timestamp_ms !== originalTimestamp_ms)
+        ),
         updatedEntry,
       ].sort((a, b) => a.timestamp_ms - b.timestamp_ms);
     } else if (action === 'delete' && req.body.timestamp_ms) {

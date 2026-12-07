@@ -76,7 +76,7 @@ interface CoverageUpdaterProps {
   snaps: LectureEntry[];
   notCoveredSections?: string[];
   secInfo: Record<FTML.DocumentUri, SecInfo>;
-  handleSaveSingle: (entry: LectureEntry) => void;
+  handleSaveSingle: (entry: LectureEntry, previousTimestamp_ms?: number) => void;
   handleDeleteSingle: (timestamp_ms: number) => void;
   handleSaveNotCoveredSections: (uris: string[]) => void;
 }
@@ -252,12 +252,10 @@ export function CoverageUpdater({
   const handleEditDialogSave = (data: FormData) => {
     if (editIndex === null) return;
     const { sectionName, targetSectionName, ...cleanData } = data;
-    const originalTimestamp = snaps[editIndex].timestamp_ms;
-    const entryToSave = {
-      ...cleanData,
-      timestamp_ms: originalTimestamp,
-    };
-    handleSaveSingle(entryToSave);
+    const originalTimestamp_ms = snaps[editIndex].timestamp_ms;
+    const previousTimestamp_ms =
+      originalTimestamp_ms !== cleanData.timestamp_ms ? originalTimestamp_ms : undefined;
+    handleSaveSingle(cleanData, previousTimestamp_ms);
     handleEditDialogClose();
   };
 

@@ -4,6 +4,7 @@ interface CoverageUpdatePayload {
   courseId: string;
   instanceId: string;
   updatedEntry?: LectureEntry;
+  originalTimestamp_ms?: number;
   timestamp_ms?: number;
   action?: 'upsert' | 'delete';
   notCoveredSections?: string[];
@@ -42,6 +43,9 @@ export async function updateCoverageTimeline(payload: CoverageUpdatePayload) {
     courseId: payload.courseId,
     instanceId: payload.instanceId,
     ...(payload.updatedEntry && { updatedEntry: payload.updatedEntry }),
+    ...(payload.originalTimestamp_ms !== undefined && {
+      originalTimestamp_ms: payload.originalTimestamp_ms,
+    }),
     ...(payload.timestamp_ms && { timestamp_ms: payload.timestamp_ms }),
     ...(payload.notCoveredSections && { notCoveredSections: payload.notCoveredSections }),
   };
