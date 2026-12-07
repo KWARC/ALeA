@@ -28,12 +28,13 @@ import {
   useEffect,
   useRef,
   useState,
+  memo,
   type ReactNode,
 } from 'react';
 import { getPoints } from './stex-react-renderer';
 import { ShowSubProblemAnswer } from './SubProblemAnswer';
 import { useCurrentUser } from '@alea/react-utils';
-import { getProblemPointsFromDocument } from '@alea/quiz-utils';
+import { getProblemPointsFromDocument, isEmptyResponse } from '@alea/quiz-utils';
 
 export function PointsInfo({ points, compact = false }: { points: number; compact?: boolean }) {
   return (
@@ -182,7 +183,7 @@ export function getProblemState(
   return { type: 'Graded', feedback: feedback.to_json() };
 }
 
-export function ProblemViewer({
+export const ProblemViewer = memo(function ProblemViewer({
   problem,
   onResponseUpdate,
   isFrozen,
@@ -261,8 +262,7 @@ export function ProblemViewer({
       />
     </MasterSolutionVisibilityContext.Provider>
   );
-}
-
+});
 function getDraftAnswer(name: string) {
   if (typeof window === 'undefined') return '';
   return window.localStorage.getItem(name) ?? '';
@@ -561,6 +561,18 @@ export function ProblemDisplay({
   useEffect(() => {
     setHasRenderedSubProblem(subProblemCount > 0 || hasSubProblemsInHtml(problemHtml));
   }, [problemHtml, subProblemCount]);
+  const [currentResponse, setCurrentResponse] = useState<FTML.ProblemResponse | undefined>(r);
+  const onResponseUpdateRef = useRef(onResponseUpdate);
+  onResponseUpdateRef.current = onResponseUpdate;
+
+  useEffect(() => {
+    setCurrentResponse(r);
+  }, [uri, problem?.problem.uri, r]);
+
+  const handleResponseUpdate = useCallback((next: FTML.ProblemResponse) => {
+    setCurrentResponse(next);
+    onResponseUpdateRef.current?.(next);
+  }, []);
 
   if (!problem) return <CircularProgress />;
   const isEffectivelyFrozen = isFrozen;
@@ -584,7 +596,7 @@ export function ProblemDisplay({
           problem={problem}
           isFrozen={isEffectivelyFrozen}
           r={r}
-          onResponseUpdate={onResponseUpdate}
+          onResponseUpdate={handleResponseUpdate}
           renderBelowAnswerAccepter={renderBelowAnswerAccepter}
           hideAnswerAccepter={hideAnswerAccepter}
           showPoints={showPoints}
@@ -595,10 +607,10 @@ export function ProblemDisplay({
         />
         {onFreezeResponse && !isEffectivelyFrozen && (
           <Button
-            disabled={!r}
+            disabled={!currentResponse || isEmptyResponse(currentResponse)}
             onClick={() => {
               onFreezeResponse();
-              if (uri && r) handleSubmit(problem, uri, r, userId);
+              if (uri && currentResponse) handleSubmit(problem, uri, currentResponse, userId);
             }}
             variant="contained"
           >
