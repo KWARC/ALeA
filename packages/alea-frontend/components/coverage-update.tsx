@@ -120,19 +120,25 @@ const CoverageUpdateTab = ({ courseId, instanceId }: CoverageUpdateTabProps) => 
     setNotCoveredSections(courseData?.notCoveredSections ?? []);
   }, [coverageTimeline, courseId, router.isReady]);
 
-  const handleSaveSingle = async (updatedEntry: LectureEntry) => {
+  const handleSaveSingle = async (updatedEntry: LectureEntry, previousTimestamp_ms?: number) => {
     setLoading(true);
     try {
-      await updateCoverageTimeline({ courseId, instanceId, updatedEntry });
+      await updateCoverageTimeline({
+        courseId,
+        instanceId,
+        updatedEntry,
+        originalTimestamp_ms: previousTimestamp_ms,
+      });
       setSnaps((prevSnaps) => {
-        const index = prevSnaps.findIndex((s) => s.timestamp_ms === updatedEntry.timestamp_ms);
-
-        if (index !== -1) {
-          const updated = [...prevSnaps];
-          updated[index] = updatedEntry;
-          return updated;
+        const index = prevSnaps.findIndex(
+          (s) => s.timestamp_ms === (previousTimestamp_ms ?? updatedEntry.timestamp_ms)
+        );
+        if (index === -1) {
+          return [...prevSnaps, updatedEntry].sort((a, b) => a.timestamp_ms - b.timestamp_ms);
         }
-        return [...prevSnaps, updatedEntry].sort((a, b) => a.timestamp_ms - b.timestamp_ms);
+        const updated = [...prevSnaps];
+        updated[index] = updatedEntry;
+        return updated.sort((a, b) => a.timestamp_ms - b.timestamp_ms);
       });
 
       setSaveMessage({
