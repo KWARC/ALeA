@@ -145,47 +145,49 @@ function CustomApp({ Component, pageProps }: AppProps) {
   }, []);
 
   return (
-      <QueryClientProvider client={queryClient}>
-    <CommentRefreshProvider>
-      <ServerLinksContext.Provider value={{ gptUrl: process.env.NEXT_PUBLIC_GPT_URL }}>
-        <MatomoProvider value={instance}>
-          <ColorModeContext.Provider value={colorMode}>
-            <ThemeProvider theme={theme}>
-              <CssBaseline/>
-              <MathJaxContext>
-                <FTMLReadyContext.Provider value={readyToRender}>
-                  <PositionProvider>
-                    <UserContextProvider>
-                      <IsLoggedInProvider>
-                        <EmailCollectGuard>
-                        <CourseProvider>
-                          <CurrentTermProvider>
-                            <div
-                              style={{
-                                width: '100vw',
-                                height: '100vh',
-                                overflowY: 'auto',
-                                overflowX: 'hidden',
-                              }}
-                            >
-                              <Component {...pageProps} />
-                            </div>
-                          </CurrentTermProvider>
-                        </CourseProvider>
-                        </EmailCollectGuard>
-                      </IsLoggedInProvider>
-                    </UserContextProvider>
-                  </PositionProvider>
-                </FTMLReadyContext.Provider>
-              </MathJaxContext>
-            </ThemeProvider>
-          </ColorModeContext.Provider>
-        </MatomoProvider>
-      </ServerLinksContext.Provider>
-    </CommentRefreshProvider>
-       { process.env.NEXT_PUBLIC_SITE_VERSION === 'development' && (
-      <ReactQueryDevtools initialIsOpen={false} />
-    )}
+    <QueryClientProvider client={queryClient}>
+      <CommentRefreshProvider>
+        <ServerLinksContext.Provider value={{ gptUrl: process.env.NEXT_PUBLIC_GPT_URL }}>
+          <MatomoProvider value={instance}>
+            <ColorModeContext.Provider value={colorMode}>
+              <ThemeProvider theme={theme}>
+                <CssBaseline />
+                <MathJaxContext>
+                  <FTMLReadyContext.Provider value={readyToRender}>
+                    <PositionProvider>
+                      <UserContextProvider>
+                        <IsLoggedInProvider>
+                          <EmailCollectGuard>
+                            <CourseProvider>
+                              <CurrentTermProvider>
+                                <div
+                                  style={{
+                                    width: '100vw',
+                                    height: '100vh',
+                                    overflowY: 'auto',
+                                    overflowX: 'hidden',
+                                    backgroundColor: theme.palette.background.default,
+                                    color: theme.palette.text.primary,
+                                  }}
+                                >
+                                  <Component {...pageProps} />
+                                </div>
+                              </CurrentTermProvider>
+                            </CourseProvider>
+                          </EmailCollectGuard>
+                        </IsLoggedInProvider>
+                      </UserContextProvider>
+                    </PositionProvider>
+                  </FTMLReadyContext.Provider>
+                </MathJaxContext>
+              </ThemeProvider>
+            </ColorModeContext.Provider>
+          </MatomoProvider>
+        </ServerLinksContext.Provider>
+      </CommentRefreshProvider>
+      {process.env.NEXT_PUBLIC_SITE_VERSION === 'development' && (
+        <ReactQueryDevtools initialIsOpen={false} />
+      )}
     </QueryClientProvider>
   );
 }
