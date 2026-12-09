@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react';
+import { canAccessResource, getInstances, getSemesterInfo, SemesterData } from '@alea/spec';
+import { Action, ResourceName } from '@alea/utils';
 import { Box, Paper, Typography } from '@mui/material';
 import { useRouter } from 'next/router';
-import MainLayout from '../../../layouts/MainLayout';
-import { getSemesterInfo, getInstances, SemesterData } from '@alea/spec';
-import { DashboardHeader } from '../../../components/university-admin/DashboardHeader';
-import { SemesterForm } from '../../../components/university-admin/SemesterForm';
+import { useEffect, useState } from 'react';
 import { CourseManagement } from '../../../components/university-admin/CourseManagement';
+import { DashboardHeader } from '../../../components/university-admin/DashboardHeader';
 import { HolidayManagement } from '../../../components/university-admin/HolidayManagement';
 import { SemesterDetail } from '../../../components/university-admin/SemesterDetail';
-import { isUserMember } from '@alea/spec';
+import { SemesterForm } from '../../../components/university-admin/SemesterForm';
+import MainLayout from '../../../layouts/MainLayout';
 
 export default function UniversityAdminDashboard() {
   const router = useRouter();
@@ -23,12 +23,12 @@ export default function UniversityAdminDashboard() {
 
   useEffect(() => {
     if (!universityId) return;
-    isUserMember(`${universityId?.toLocaleLowerCase()}-admin`).then((isUniversityAdmin) => {
-      if (!isUniversityAdmin) {
-        setIsAuthorized(false);
+    canAccessResource(ResourceName.UNIVERSITY_SEMESTER_DATA, Action.MUTATE, {
+      universityId,
+    }).then((hasAccess) => {
+      setIsAuthorized(hasAccess);
+      if (!hasAccess) {
         router.push('/');
-      } else {
-        setIsAuthorized(true);
       }
     });
   }, [router, universityId]);
