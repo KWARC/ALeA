@@ -7,7 +7,7 @@ import {
   isCdiCampusRowProvisioned,
   rowHasPassword,
   upsertUnverifiedUserStub,
-} from '../comment-utils';
+} from './comment-utils';
 import { AuthProvider, UserInformation } from '@alea/spec';
 import { isCdiAuthEnabled } from '@alea/utils';
 

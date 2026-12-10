@@ -22,8 +22,7 @@ const CrossDomainAuthInitPage: NextPage = () => {
 
     const handleAuth = async () => {
       try {
-        const isLoggedInResponse = await axios.get('/api-public/is-logged-in');
-        if (!isLoggedInResponse.data?.isLoggedIn) throw new Error('User is not logged in');
+        await axios.get('/oauth2/userinfo');
       } catch (err) {
         setStatus('Redirecting to IdM for login');
         const returnUrl = `${

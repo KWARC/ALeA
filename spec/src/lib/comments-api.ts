@@ -139,7 +139,7 @@ export function invalidateUserInformationCache() {
 export async function getUserInformation(force = false) {
   if (force) cachedUserInformation = undefined;
   if (!cachedUserInformation) {
-    const url = '/api-public/get-user-information';
+    const url = '/api/get-user-information';
     const resp = await axios.get(url);
     cachedUserInformation = resp.data;
   }
@@ -323,7 +323,7 @@ export async function generateApfelToken(userId: string, time: number) {
 }
 
 export async function updateUserInfoFromToken() {
-  const response = await axios.post('/api-public/update-user-info-from-token', {});
+  const response = await axios.post('/api/update-user-info-from-token', {});
   return response.data;
 }
 

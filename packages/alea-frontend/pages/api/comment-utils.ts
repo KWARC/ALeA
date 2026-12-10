@@ -1,7 +1,7 @@
-import { Comment, NotificationType, PointsGrant, UserInfo, lmpResponseToUserInfo } from '@alea/spec';
+import { Comment, NotificationType, PointsGrant, UserInfo } from '@alea/spec';
 import { isCdiAuthEnabled, isFauDeEmail, isFauId, isFakeXxxId } from '@alea/utils';
 import { randomUUID } from 'node:crypto';
-import axios from 'axios';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { commentsDb } from './prisma-comments';
 
@@ -117,15 +117,57 @@ export async function executeTxnAndEndSet500OnError(
   return results;
 }
 
-export async function getJwtUserInfo(req: NextApiRequest) {
-  const token = req.cookies?.access_token;
+let keycloakJwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+function getKeycloakJwks(jwksUrl: string) {
+  if (!keycloakJwks) keycloakJwks = createRemoteJWKSet(new URL(jwksUrl));
+  return keycloakJwks;
+}
+
+function getAccessTokenFromRequest(req: NextApiRequest): string | undefined {
+  const proxied = req.headers['x-auth-request-access-token'];
+  const proxiedToken = Array.isArray(proxied) ? proxied[0] : proxied;
+  if (proxiedToken) return proxiedToken;
+  // Requests with Authorization: Bearer skip oauth2-proxy, so they must be verified the same way.
+  const auth = req.headers['authorization'];
+  const m = typeof auth === 'string' ? /^Bearer\s+(.+)$/i.exec(auth) : null;
+  return m?.[1];
+}
+
+/**
+ * Verifies the Keycloak access token (X-Auth-Request-Access-Token or Bearer) and returns the user.
+ * userId is the `sub` claim (test setup; see keycloak-test-limitations.md).
+ */
+export async function getJwtUserInfo(req: NextApiRequest): Promise<UserInfo | undefined> {
+  const token = getAccessTokenFromRequest(req);
   if (!token) return undefined;
-  const headers = {
-    Authorization: `JWT ${token}`,
-  };
-  const lmpServerAddress = process.env.NEXT_PUBLIC_AUTH_SERVER_URL;
-  const resp = await axios.get(`${lmpServerAddress}/getuserinfo`, { headers });
-  return lmpResponseToUserInfo(resp.data);
+  const issuer = process.env.KEYCLOAK_ISSUER;
+  const audience = process.env.KEYCLOAK_AUDIENCE;
+  if (!issuer || !audience) {
+    console.error('KEYCLOAK_ISSUER / KEYCLOAK_AUDIENCE not configured');
+    return undefined;
+  }
+  const jwksUrl = process.env.KEYCLOAK_JWKS_URL || `${issuer}/protocol/openid-connect/certs`;
+  try {
+    const { payload } = await jwtVerify(token, getKeycloakJwks(jwksUrl), {
+      issuer,
+      audience,
+      algorithms: ['RS256'],
+      clockTolerance: 60,
+    });
+    if (!payload.sub) return undefined;
+    const givenName = String(payload['given_name'] ?? '');
+    const sn = String(payload['family_name'] ?? '');
+    return {
+      userId: payload.sub,
+      givenName,
+      sn,
+      fullName: String(payload['name'] ?? `${givenName} ${sn}`.trim()),
+      issued: payload.iat ?? 0,
+    };
+  } catch (err) {
+    console.error('JWT verification failed:', (err as Error)?.message);
+    return undefined;
+  }
 }
 
 type UserInfoRow = {

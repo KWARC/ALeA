@@ -366,7 +366,7 @@ const StudentHomePage: NextPage = ({ filteredCourses }: { filteredCourses: Cours
   const currentTerm = currentTermByUniversityId['FAU'];
 
   useEffect(() => {
-    updateUserInfoFromToken();
+    updateUserInfoFromToken().catch(() => undefined); // 401 when anonymous
   }, []);
 
   const {

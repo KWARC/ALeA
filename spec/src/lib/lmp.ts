@@ -275,37 +275,20 @@ const FAKE_USER_DEFAULT_COMPETENCIES: { [id: string]: string[] } = {
 };
 
 export async function logout() {
-  await fetch('/api-public/logout', { method: 'POST' });
-  location.reload();
+  // Keycloak/oauth2-proxy session is cleared by oauth2-proxy; the SSO session at keycloak survives.
+  document.cookie = 'is_logged_in=; Path=/; SameSite=Lax; Max-Age=0';
+  window.location.replace(`/oauth2/sign_out?rd=${encodeURIComponent('/')}`);
 }
 
 export async function logoutAndGetToLoginPage() {
-  await fetch('/api-public/logout', { method: 'POST' });
-  const redirectUrl = `/login?target=${encodeURIComponent(window.location.href)}`;
-  window.location.replace(redirectUrl);
+  document.cookie = 'is_logged_in=; Path=/; SameSite=Lax; Max-Age=0';
+  const loginUrl = `/login?target=${encodeURIComponent(window.location.href)}`;
+  window.location.replace(`/oauth2/sign_out?rd=${encodeURIComponent(loginUrl)}`);
 }
 
 export function loginUsingRedirect(returnBackUrl?: string) {
   if (!returnBackUrl) returnBackUrl = window.location.href;
-
-  // Check if we need cross-domain auth
-  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
-  const nonFauDomain = process.env['NEXT_PUBLIC_NON_FAU_DOMAIN'];
-  if (currentHost === nonFauDomain) {
-    // Redirect to FAU domain for cross-domain auth
-    const fauDomain = process.env['NEXT_PUBLIC_FAU_DOMAIN'];
-    const crossDomainAuthUrl = `https://${fauDomain}/cross-domain-auth/init?target=${encodeURIComponent(
-      returnBackUrl
-    )}`;
-    window.location.replace(crossDomainAuthUrl);
-    return;
-  }
-
-  const redirectUrl = `${
-    process.env['NEXT_PUBLIC_AUTH_SERVER_URL']
-  }/login?target=${encodeURIComponent(returnBackUrl)}`;
-
-  window.location.replace(redirectUrl);
+  window.location.replace(`/oauth2/start?rd=${encodeURIComponent(returnBackUrl)}`);
 }
 
 export function fakeLoginUsingRedirect(
