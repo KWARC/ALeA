@@ -93,7 +93,7 @@ export function quizLmpTrackingFiles(directory: string) {
     quizId: string,
     userId: string,
     uri: string,
-    status: SyncStatus
+    status: SyncStatus | 'ignored'
   ) {
     const tracker = await get(quizId);
     const events = tracker?.eventStatus[userId];
@@ -101,7 +101,13 @@ export function quizLmpTrackingFiles(directory: string) {
       throw new Error(`Missing tracked event for ${quizId}`);
     }
     if (events[uri] === 'completed' || events[uri] === status) return;
-    events[uri] = status;
+    if (status === 'ignored') {
+      delete events[uri];
+      if (!Object.keys(events).length) delete tracker.eventStatus[userId];
+      tracker.expectedEvents--;
+    } else {
+      events[uri] = status;
+    }
     tracker.lastUpdateAt = new Date().toISOString();
     await save(tracker, false);
   }

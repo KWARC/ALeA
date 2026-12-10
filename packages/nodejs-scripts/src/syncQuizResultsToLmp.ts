@@ -27,7 +27,7 @@ type Grade = {
   gradingId: number;
   userId: string;
   problemId: string;
-  points: number;
+  points: number | null;
   postedTimestamp: Date | null;
 };
 
@@ -157,6 +157,14 @@ function formatQuizTitle(title: string) {
     .trim();
 }
 
+function gradeIgnoreReason(quiz: QuizWithStatus, grade: Grade) {
+  const problem = quiz.problems[grade.problemId]?.problem;
+  const reasons: string[] = [];
+  if (grade.points === 0) reasons.push('Grade is zero');
+  if (problem && !problem.objectives?.length) reasons.push('Missing learning objectives');
+  return reasons.join(' · ');
+}
+
 function buildGradePayload(
   quiz: QuizWithStatus,
   title: string,
@@ -166,6 +174,9 @@ function buildGradePayload(
   if (!problem || !grade.userId || !/^https?:\/\//i.test(grade.problemId)) {
     return 'Missing learner or question metadata';
   }
+  if (grade.points === null || !Number.isFinite(grade.points)) {
+    return 'Grading did not produce a valid score';
+  }
   const maxPoints = problem.total_points ?? 1;
   if (typeof maxPoints !== 'number' || !Number.isFinite(maxPoints) || maxPoints <= 0) {
     return 'Missing or invalid maximum points';
@@ -174,9 +185,8 @@ function buildGradePayload(
   if (!(postedTimestamp instanceof Date) || !Number.isFinite(postedTimestamp.getTime())) {
     return 'Missing or invalid server save timestamp';
   }
-  if (!problem.objectives?.length) return 'Missing learning objectives';
   const dimensionsByConcept = new Map<string, Set<string>>();
-  for (const objective of problem.objectives) {
+  for (const objective of problem.objectives ?? []) {
     if (!Array.isArray(objective)) return 'Invalid learning objective';
     const [rawDimension, uri] = objective;
     if (typeof rawDimension !== 'string' || typeof uri !== 'string') {
@@ -229,38 +239,49 @@ function buildGradePayload(
 
 function newTracker(quiz: QuizWithStatus, grades: Grade[]): QuizTracking {
   const eventStatus: QuizTracking['eventStatus'] = Object.create(null);
-  for (const { userId, problemId } of grades) {
+  let expectedEvents = 0;
+  for (const grade of grades) {
+    const reason = gradeIgnoreReason(quiz, grade);
+    if (reason) {
+      console.log(`[${quiz.id}] Ignored grade ${grade.gradingId}: ${reason}`);
+      continue;
+    }
+    const { userId, problemId } = grade;
     eventStatus[userId] ??= Object.create(null);
     eventStatus[userId][problemId] = 'pending';
+    expectedEvents++;
   }
   const now = new Date().toISOString();
   return {
     quizId: quiz.id,
     title: quiz.title,
     status: 'pending',
-    expectedEvents: grades.length,
+    expectedEvents,
     eventStatus,
     createdAt: now,
     lastUpdateAt: now,
   };
 }
 
-function previewQuizSync(
-  quiz: QuizWithStatus,
-  tracker: QuizTracking,
-  grades: Grade[],
-  existing: boolean
-) {
-  const counts = countEventStatuses(tracker.eventStatus);
-  const remaining = counts.pending + counts.failed;
-  const title = formatQuizTitle(tracker.title);
+function previewQuizSync(quiz: QuizWithStatus, tracker: QuizTracking | undefined, grades: Grade[]) {
+  const counts = countEventStatuses(tracker?.eventStatus ?? {});
+  const title = formatQuizTitle(tracker?.title ?? quiz.title);
   const blockedReasons: Record<string, number> = {};
+  const ignoredGrades: string[] = [];
+  let missing = counts.pending + counts.failed;
+  let remaining = 0;
   let ready = 0;
-  let trackedGrades = 0;
   for (const grade of grades) {
-    const status = tracker.eventStatus[grade.userId]?.[grade.problemId];
-    if (!status || status === 'completed') continue;
-    trackedGrades++;
+    const status = tracker?.eventStatus[grade.userId]?.[grade.problemId];
+    if (status === 'completed') continue;
+    if (status) missing--;
+    const reason = gradeIgnoreReason(quiz, grade);
+    if (reason) {
+      ignoredGrades.push(`  Grade ${grade.gradingId}: ${reason}`);
+      continue;
+    }
+    if (tracker && !status) continue;
+    remaining++;
     const payload = buildGradePayload(quiz, title, grade);
     if (typeof payload === 'string') {
       blockedReasons[payload] = (blockedReasons[payload] ?? 0) + 1;
@@ -268,23 +289,24 @@ function previewQuizSync(
     }
     ready++;
   }
-  const missing = remaining - trackedGrades;
   if (missing > 0) blockedReasons['Tracked grade is missing'] = missing;
+  const resultsToSync = remaining + missing;
 
   const lines = [
     '',
     `Dry run · ${title}`,
     `Quiz ID                 ${quiz.id}`,
-    `Saved sync progress     ${existing ? 'Would be reused' : 'Would be created'}`,
-    `Results to sync         ${remaining}`,
+    `Saved sync progress     ${tracker ? 'Would be reused' : 'Would be created'}`,
+    `Results to sync         ${resultsToSync}`,
     `Previously accepted     ${counts.completed}`,
     `Ready to send           ${ready}`,
-    `Blocked                 ${remaining - ready}`,
+    `Blocked                 ${resultsToSync - ready}`,
   ];
   for (const [reason, count] of Object.entries(blockedReasons)) {
     lines.push(`  ${count} × ${reason}`);
   }
-  console.log(lines.join('\n'));
+  if (ignoredGrades.length > 0) lines.push(`Ignored                 ${ignoredGrades.length}`);
+  console.log(lines.concat(ignoredGrades).join('\n'));
 }
 
 async function deliverQuiz(params: {
@@ -317,6 +339,12 @@ async function deliverQuiz(params: {
       const grade = grades.get(uri);
       if (!grade) {
         console.log(`[${quiz.id}] Tracked grade is missing`);
+        continue;
+      }
+      const reason = gradeIgnoreReason(current, grade);
+      if (reason) {
+        await files.updateEventStatus(quiz.id, userId, uri, 'ignored');
+        console.log(`[${quiz.id}] Ignored grade ${grade.gradingId}: ${reason}`);
         continue;
       }
       const payload = buildGradePayload(current, title, grade);
@@ -467,8 +495,7 @@ export async function syncQuizResultsToLmp() {
       const existing = await files.get(quiz.id);
       if (!delivery) {
         const grades = await readLatestGrades(query, quiz.id);
-        const tracker = existing ?? newTracker(quiz, grades);
-        previewQuizSync(quiz, tracker, grades, Boolean(existing));
+        previewQuizSync(quiz, existing, grades);
         continue;
       }
       if (existing?.status === 'completed') continue;
