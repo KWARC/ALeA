@@ -2,7 +2,7 @@
 
 The script reads each quiz's `id` from its JSON definition in `QUIZ_INFO_DIR` and uses it to look up the latest grades in MySQL. Set `waitfordays` to the number of elapsed days to wait after feedback release. For a manual release, the job uses quiz version backups to find when the override took effect. When that history is missing, a dry run can preview the quiz with zero delay and no rollout cutoff. Live delivery requires a known release time.
 
-The job skips zero scores and problems without learning objectives. A null or invalid `grading.points` value is blocked for review. For eligible grades, the job sends `grading.points` as the earned score and defaults a missing `total_points` maximum to `1`, matching quiz grading. Each event requires a positive, finite maximum and a valid `grading.postedTimestamp` in UTC. Events with missing or invalid required metadata remain unsent for review. The job groups objectives by concept, deduplicates dimensions, and clamps each quotient to 0–1 after dividing the score by the maximum.
+The job ignores questions whose `total_points` is explicitly `0` or whose learning objectives are missing. It sends eligible earned scores as stored in `grading.points`, including zero, and defaults a missing `total_points` maximum to `1`, matching quiz grading. A null or invalid score, an invalid maximum, or missing or invalid required metadata blocks the result for review. The job groups objectives by concept, deduplicates dimensions, and clamps each quotient to 0–1 after dividing the score by the maximum.
 
 The event's `comment` contains the course ID, semester ID, quiz ID, quiz name, and scheduled start in UTC, in that order and separated by ` · `. The semester comes from the quiz's course term. The start time is omitted when unavailable.
 
@@ -17,7 +17,7 @@ pnpm exec nx build nodejs-scripts
 SCRIPT_NAME=syncQuizResultsToLmp waitfordays=0 node dist/packages/nodejs-scripts/main.js
 ```
 
-The dry run shows whether saved sync progress would be created or reused. It counts the results still to sync, breaks that count into ready and blocked results, and shows how many were previously accepted. It lists reasons for blocked results and shows each ignored grade ID with its reasons. Live delivery also logs the grade IDs and reasons for events it skips. The dry run uses a read-only database session.
+The dry run shows whether saved sync progress would be created or reused. It counts the results still to sync, breaks that count into ready and blocked results, and shows how many were previously accepted. For each quiz, it reports the total ignored grades and a count per reason. A grade with multiple reasons counts once toward the total. Live delivery logs the grade IDs and reasons for events it skips. The dry run uses a read-only database session.
 
 ## Live configuration
 

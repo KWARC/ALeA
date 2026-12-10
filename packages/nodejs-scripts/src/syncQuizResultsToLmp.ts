@@ -21,7 +21,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const REQUEST_INTERVAL_MS = 200;
 const REQUEST_TIMEOUT_MS = 15_000;
 
-let activeController: AbortController | undefined;
+let syncInProgress = false;
 
 type Grade = {
   gradingId: number;
@@ -29,14 +29,6 @@ type Grade = {
   problemId: string;
   points: number | null;
   postedTimestamp: Date | null;
-};
-
-type QuizEventComment = {
-  courseId: QuizWithStatus['courseId'];
-  semesterId: QuizWithStatus['courseTerm'];
-  quizId: QuizWithStatus['id'];
-  quizName: QuizWithStatus['title'];
-  quizTime: string | null;
 };
 
 type Delivery = { endpoint: URL; authorization: string };
@@ -157,19 +149,15 @@ function formatQuizTitle(title: string) {
     .trim();
 }
 
-function gradeIgnoreReason(quiz: QuizWithStatus, grade: Grade) {
-  const problem = quiz.problems[grade.problemId]?.problem;
+function gradeIgnoreReasons(quiz: QuizWithStatus, problemId: string) {
+  const problem = quiz.problems[problemId]?.problem;
   const reasons: string[] = [];
-  if (grade.points === 0) reasons.push('Grade is zero');
+  if (problem?.total_points === 0) reasons.push('Question excluded (maximum set to 0)');
   if (problem && !problem.objectives?.length) reasons.push('Missing learning objectives');
-  return reasons.join(' · ');
+  return reasons;
 }
 
-function buildGradePayload(
-  quiz: QuizWithStatus,
-  title: string,
-  grade: Grade
-): ProblemAnswerEvent | string {
+function buildGradePayload(quiz: QuizWithStatus, title: string, grade: Grade) {
   const problem = quiz.problems[grade.problemId]?.problem;
   if (!problem || !grade.userId || !/^https?:\/\//i.test(grade.problemId)) {
     return 'Missing learner or question metadata';
@@ -203,21 +191,15 @@ function buildGradePayload(
       return 'Invalid learning objective URI';
     }
     if (!/^https?:\/\//i.test(concept)) return 'Invalid learning objective URI';
-    const dimensions = dimensionsByConcept.get(concept);
-    if (dimensions) {
-      dimensions.add(dimension);
-    } else {
-      dimensionsByConcept.set(concept, new Set([dimension]));
-    }
+    const dimensions = dimensionsByConcept.get(concept) ?? new Set<string>();
+    dimensions.add(dimension);
+    dimensionsByConcept.set(concept, dimensions);
   }
   const quotient = Math.max(0, Math.min(1, grade.points / maxPoints));
-  const comment = {
-    courseId: quiz.courseId,
-    semesterId: quiz.courseTerm,
-    quizId: quiz.id,
-    quizName: title,
-    quizTime: Number.isFinite(quiz.quizStartTs) ? new Date(quiz.quizStartTs).toJSON() : null,
-  } satisfies QuizEventComment;
+  const quizTime = Number.isFinite(quiz.quizStartTs) ? new Date(quiz.quizStartTs).toJSON() : null;
+  const comment = [quiz.courseId, quiz.courseTerm, quiz.id, title, quizTime]
+    .filter((value) => value !== null)
+    .join(' · ');
 
   return {
     type: 'problem-answer',
@@ -231,19 +213,17 @@ function buildGradePayload(
       quotient,
     })),
     time: postedTimestamp.toISOString(),
-    comment: Object.values(comment)
-      .filter((value) => value !== null)
-      .join(' · '),
-  };
+    comment,
+  } satisfies ProblemAnswerEvent;
 }
 
 function newTracker(quiz: QuizWithStatus, grades: Grade[]): QuizTracking {
   const eventStatus: QuizTracking['eventStatus'] = Object.create(null);
   let expectedEvents = 0;
   for (const grade of grades) {
-    const reason = gradeIgnoreReason(quiz, grade);
-    if (reason) {
-      console.log(`[${quiz.id}] Ignored grade ${grade.gradingId}: ${reason}`);
+    const reasons = gradeIgnoreReasons(quiz, grade.problemId);
+    if (reasons.length > 0) {
+      console.log(`[${quiz.id}] Ignored grade ${grade.gradingId}: ${reasons.join(' · ')}`);
       continue;
     }
     const { userId, problemId } = grade;
@@ -267,21 +247,23 @@ function previewQuizSync(quiz: QuizWithStatus, tracker: QuizTracking | undefined
   const counts = countEventStatuses(tracker?.eventStatus ?? {});
   const title = formatQuizTitle(tracker?.title ?? quiz.title);
   const blockedReasons: Record<string, number> = {};
-  const ignoredGrades: string[] = [];
+  const ignoredReasons: Record<string, number> = {};
   let missing = counts.pending + counts.failed;
-  let remaining = 0;
   let ready = 0;
+  let ignored = 0;
   for (const grade of grades) {
     const status = tracker?.eventStatus[grade.userId]?.[grade.problemId];
     if (status === 'completed') continue;
     if (status) missing--;
-    const reason = gradeIgnoreReason(quiz, grade);
-    if (reason) {
-      ignoredGrades.push(`  Grade ${grade.gradingId}: ${reason}`);
+    const reasons = gradeIgnoreReasons(quiz, grade.problemId);
+    if (reasons.length > 0) {
+      ignored++;
+      for (const reason of reasons) {
+        ignoredReasons[reason] = (ignoredReasons[reason] ?? 0) + 1;
+      }
       continue;
     }
     if (tracker && !status) continue;
-    remaining++;
     const payload = buildGradePayload(quiz, title, grade);
     if (typeof payload === 'string') {
       blockedReasons[payload] = (blockedReasons[payload] ?? 0) + 1;
@@ -290,23 +272,26 @@ function previewQuizSync(quiz: QuizWithStatus, tracker: QuizTracking | undefined
     ready++;
   }
   if (missing > 0) blockedReasons['Tracked grade is missing'] = missing;
-  const resultsToSync = remaining + missing;
+  const blocked = Object.values(blockedReasons).reduce((total, count) => total + count, 0);
 
   const lines = [
     '',
     `Dry run · ${title}`,
     `Quiz ID                 ${quiz.id}`,
     `Saved sync progress     ${tracker ? 'Would be reused' : 'Would be created'}`,
-    `Results to sync         ${resultsToSync}`,
+    `Results to sync         ${ready + blocked}`,
     `Previously accepted     ${counts.completed}`,
     `Ready to send           ${ready}`,
-    `Blocked                 ${resultsToSync - ready}`,
+    `Blocked                 ${blocked}`,
   ];
   for (const [reason, count] of Object.entries(blockedReasons)) {
     lines.push(`  ${count} × ${reason}`);
   }
-  if (ignoredGrades.length > 0) lines.push(`Ignored                 ${ignoredGrades.length}`);
-  console.log(lines.concat(ignoredGrades).join('\n'));
+  if (ignored > 0) lines.push(`Ignored                 ${ignored}`);
+  for (const [reason, count] of Object.entries(ignoredReasons)) {
+    lines.push(`  ${count} × ${reason}`);
+  }
+  console.log(lines.join('\n'));
 }
 
 async function deliverQuiz(params: {
@@ -341,10 +326,10 @@ async function deliverQuiz(params: {
         console.log(`[${quiz.id}] Tracked grade is missing`);
         continue;
       }
-      const reason = gradeIgnoreReason(current, grade);
-      if (reason) {
+      const reasons = gradeIgnoreReasons(current, uri);
+      if (reasons.length > 0) {
         await files.updateEventStatus(quiz.id, userId, uri, 'ignored');
-        console.log(`[${quiz.id}] Ignored grade ${grade.gradingId}: ${reason}`);
+        console.log(`[${quiz.id}] Ignored grade ${grade.gradingId}: ${reasons.join(' · ')}`);
         continue;
       }
       const payload = buildGradePayload(current, title, grade);
@@ -400,7 +385,7 @@ async function deliverQuiz(params: {
 }
 
 export async function syncQuizResultsToLmp() {
-  if (activeController) {
+  if (syncInProgress) {
     console.log('Another quiz sync is in progress');
     return;
   }
@@ -455,7 +440,7 @@ export async function syncQuizResultsToLmp() {
   if (!database) throw new Error('Set MYSQL_GRADING_DATABASE');
 
   let releaseLock: (() => Promise<unknown>) | undefined;
-  activeController = controller;
+  syncInProgress = true;
   try {
     await db.connect();
     const client = db.getClient();
@@ -519,7 +504,7 @@ export async function syncQuizResultsToLmp() {
     try {
       if (!controller.signal.aborted) await releaseLock?.();
     } finally {
-      activeController = undefined;
+      syncInProgress = false;
       db.quit();
     }
   }
