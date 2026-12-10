@@ -17,7 +17,7 @@ import {
 } from '@mui/material';
 import React, { Dispatch, SetStateAction, useEffect, useMemo, useState } from 'react';
 import { FlatQuizProblem } from '../../pages/quiz-gen';
-import { SecInfo } from '../../types';
+import { SecInfo } from '../../types/index';
 import { ConceptDetails } from './ConceptDetails';
 import { ConceptSelector } from './ConceptSelector';
 import { getSectionRange } from './CourseSectionSelector';

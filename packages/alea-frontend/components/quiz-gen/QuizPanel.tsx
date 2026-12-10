@@ -10,7 +10,7 @@ import {
 import { handleViewSource, ListStepper, UriProblemViewer } from '@alea/stex-react-renderer';
 import { useEffect, useState } from 'react';
 import { ExistingProblem, FlatQuizProblem, isExisting, isGenerated } from '../../pages/quiz-gen';
-import { SecInfo } from '../../types';
+import { SecInfo } from '../../types/index';
 import { QuizProblemViewer } from '../GenerateQuiz';
 import { FeedbackSection, HiddenFeedback } from './Feedback';
 import { QuizPanelHeader } from './QuizPanelHeader';

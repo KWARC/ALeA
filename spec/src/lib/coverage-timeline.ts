@@ -26,7 +26,7 @@ export async function getCoverageTimeline(
   if (!forceRefresh && !instanceId && isCacheValid()) {
     return coverageTimelineCache!;
   }
-  const response = await axios.get('/api/get-coverage-timeline', {
+  const response = await axios.get('/api-public/get-coverage-timeline', {
     params: instanceId ? { instanceId } : undefined,
   });
   const coverageTimeline = response.data as CoverageTimeline;

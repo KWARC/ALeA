@@ -9,7 +9,7 @@ import { useCurrentTermContext } from '../contexts/CurrentTermContext';
 import { useAllCourses } from '../hooks/useAllCourses';
 import { getLocaleObject } from '../lang/utils';
 import MainLayout from '../layouts/MainLayout';
-import { BannerSection, PartneredUniversitiesSection, VollKiInfoSection } from '../pages';
+import { BannerSection, PartneredUniversitiesSection, VollKiInfoSection } from '../pages/index';
 import {
   CourseDashboardCard,
   DEFAULT_INSTITUTION,
@@ -19,7 +19,7 @@ import {
   hasAnyQuickAccess,
   useStudentDashboardData,
   WhatsNextSection,
-} from './StudentDashboard';
+} from './StudentDashboard/index';
 import SystemAlertBanner from './SystemAlertBanner';
 
 export default function StudentWelcomeScreen({

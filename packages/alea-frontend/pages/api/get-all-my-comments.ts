@@ -4,7 +4,7 @@ import {
   executeAndEndSet500OnError,
   getUserIdOrSetError,
 } from './comment-utils';
-import { processResults, redactCommentIdentityForViewer } from './get-comments';
+import { processResults, redactCommentIdentityForViewer } from './public/get-comments';
 
 export default async function handler(req, res) {
   const userId = await getUserIdOrSetError(req, res);

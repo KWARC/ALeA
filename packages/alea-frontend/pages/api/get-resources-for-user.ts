@@ -10,8 +10,8 @@ import {
 import { NextApiRequest, NextApiResponse } from 'next';
 import { isUserIdAuthorizedForAny } from './access-control/resource-utils';
 import { getUserIdOrSetError } from './comment-utils';
-import { getCourseInfoMetadataFromDb } from './course-metadata/get-course-info-metadata';
-import { getAllCoursesFromDb } from './get-all-courses';
+import { getCourseInfoMetadataFromDb } from './public/course-metadata/get-course-info-metadata';
+import { getAllCoursesFromDb } from './public/get-all-courses';
 
 type StoredInstructor = string | { id?: string; name?: string };
 

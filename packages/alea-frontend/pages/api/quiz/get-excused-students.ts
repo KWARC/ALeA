@@ -2,7 +2,7 @@ import { Action, ResourceName } from '@alea/utils';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getUserIdIfAuthorizedOrSetError } from '../access-control/resource-utils';
 import { executeAndEndSet500OnError } from '../comment-utils';
-import { getCurrentTermForCourseId } from '../get-current-term';
+import { getCurrentTermForCourseId } from '../public/get-current-term';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {

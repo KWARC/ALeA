@@ -20,7 +20,7 @@ export const IsLoggedInProvider = ({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     axios
-      .get('/api/is-logged-in')
+      .get('/api-public/is-logged-in')
       .then((response) => {
         const isLoggedIn = response.data?.isLoggedIn ?? false;
         setLoggedIn(isLoggedIn);

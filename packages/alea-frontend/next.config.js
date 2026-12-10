@@ -45,6 +45,18 @@ const nextConfig = {
     return config;
   },
   serverExternalPackages: ['canvas', 'pdfjs-dist'],
+  // Public API routes live in `pages/api/public/**` but are served under `/api-public/**`.
+  // `/api-public/` does not start with `/api/`, so the reverse proxy can keep `/api/`
+  // behind the auth gate while leaving `/api-public/` open.
+  async rewrites() {
+    return [
+      {
+        source: '/api-public/:path*',
+        destination: '/api/public/:path*',
+        locale: false,
+      },
+    ];
+  },
   experimental: {
     middlewareClientMaxBodySize: 2 * 1024 * 1024 * 1024, // 2GB
   },

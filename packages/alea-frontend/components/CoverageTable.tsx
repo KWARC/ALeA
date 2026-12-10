@@ -25,7 +25,7 @@ import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { useStudentCount } from '../hooks/useStudentCount';
 import { useCurrentTermContext } from '../contexts/CurrentTermContext';
-import { SecInfo } from '../types';
+import { SecInfo } from '../types/index';
 import { AutoDetectedTooltipContent } from './AutoDetectedComponent';
 import { getSectionNameForUri } from './CoverageUpdater';
 import QuizHandler from './QuizHandler';

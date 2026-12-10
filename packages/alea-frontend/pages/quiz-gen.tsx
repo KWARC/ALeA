@@ -6,7 +6,7 @@ import { CourseSectionSelector } from '../components/quiz-gen/CourseSectionSelec
 import { QuizPanel } from '../components/quiz-gen/QuizPanel';
 import { QuestionSidebar } from '../components/quiz-gen/QuizSidebar';
 import { QuizViewMode, ViewModeSelector } from '../components/quiz-gen/ViewModeSelector';
-import { SecInfo } from '../types';
+import { SecInfo } from '../types/index';
 import { useCurrentUser } from '@alea/react-utils';
 
 export function getSectionNameFromIdOrUri(

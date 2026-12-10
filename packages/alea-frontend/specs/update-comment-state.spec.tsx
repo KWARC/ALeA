@@ -2,7 +2,7 @@ import { Comment, HiddenStatus } from '@alea/spec';
 import axios from 'axios';
 import { createMocks } from 'node-mocks-http';
 import { executeQuery } from '../pages/api/comment-utils';
-import { processResults } from '../pages/api/get-comments';
+import { processResults } from '../pages/api/public/get-comments';
 import updateCommentState from '../pages/api/update-comment-state';
 import { mockCommentData } from './add-comment.spec';
 import { addCommentFromUser } from './delete-comments.spec';

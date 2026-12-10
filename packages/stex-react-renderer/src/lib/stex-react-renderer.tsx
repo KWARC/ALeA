@@ -129,7 +129,7 @@ const PositionProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       };
 
       axios
-        .post('/api/set-concept-positions', payload)
+        .post('/api-public/set-concept-positions', payload)
         .then(() => console.log('Data sent successfully'))
         .catch((error) => console.error('Error sending data', error));
 

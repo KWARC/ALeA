@@ -33,7 +33,7 @@ const PositionDataSelector: React.FC = () => {
     setLoadingDeviceId(true);
 
     axios
-      .get('/api/get-concept-position')
+      .get('/api-public/get-concept-position')
       .then((r) => {
         setDeviceIds(r.data || []);
         const storedDeviceId = localStorage.getItem('deviceId');
@@ -55,7 +55,7 @@ const PositionDataSelector: React.FC = () => {
     setFileContent(null);
     setLoadingRecordingId(true);
     axios
-      .get('/api/get-concept-position', {
+      .get('/api-public/get-concept-position', {
         params: { deviceId: folder },
       })
       .then((r) => {
@@ -71,7 +71,7 @@ const PositionDataSelector: React.FC = () => {
     setLoadingFileContent(true);
 
     try {
-      const response = await axios.get(`/api/get-concept-position`, {
+      const response = await axios.get(`/api-public/get-concept-position`, {
         params: {
           deviceId: selectedDeviceId,
           recordingId: file,

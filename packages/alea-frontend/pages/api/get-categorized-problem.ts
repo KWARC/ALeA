@@ -7,7 +7,7 @@ import {
 import { getParamFromUri, Language, languageUrlMap } from '@alea/utils';
 import { FTML } from '@flexiformal/ftml';
 import { contentToc } from '@flexiformal/ftml-backend';
-import { getProblemsBySection } from './get-course-problem-counts';
+import { getProblemsBySection } from './public/get-course-problem-counts';
 
 const CACHE_TTL = 6 * 60 * 60 * 1000; // 6 hours
 const CONCEPT_URIS_FOR_COURSE = new Map<string, { data: string[]; timestamp: number }>();

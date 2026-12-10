@@ -1,6 +1,6 @@
 import { Box, Button, Typography } from '@mui/material';
 import Link from 'next/link';
-import { CourseCard } from '../../pages';
+import { CourseCard } from '../../pages/index';
 import type { ExploreCoursesSectionProps } from './types';
 
 export function ExploreCoursesSection({
