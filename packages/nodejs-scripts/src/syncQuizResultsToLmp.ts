@@ -6,6 +6,7 @@ import {
 } from '@alea/node-utils';
 import { getQuizPhase } from '@alea/quiz-utils';
 import { ALL_DIMENSIONS, Phase, ProblemAnswerEvent, QuizWithStatus } from '@alea/spec';
+import { convert } from 'html-to-text';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -52,6 +53,14 @@ type Grade = {
   problemId: string;
   points: number;
   postedTimestamp: Date | null;
+};
+
+type QuizEventComment = {
+  courseId: QuizWithStatus['courseId'];
+  semesterId: QuizWithStatus['courseTerm'];
+  quizId: QuizWithStatus['id'];
+  quizName: QuizWithStatus['title'];
+  quizTime: string | null;
 };
 
 type Delivery = { endpoint: URL; authorization: string };
@@ -151,6 +160,21 @@ function readLatestGrades(query: Query, quizId: string, userId?: string) {
   );
 }
 
+function formatQuizTitle(title: string) {
+  return convert(title, {
+    wordwrap: false,
+    selectors: [
+      { selector: '.rustex-space-in-hbox', format: 'space' },
+      { selector: 'a', options: { ignoreHref: true } },
+    ],
+    formatters: {
+      space: (_element, _walk, builder) => builder.addInline(' '),
+    },
+  })
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function buildGradePayload(
   quiz: QuizWithStatus,
   title: string,
@@ -160,10 +184,7 @@ function buildGradePayload(
   if (!problem || !grade.userId || !/^https?:\/\//i.test(grade.problemId)) {
     return 'Missing learner or question metadata';
   }
-  if (!Number.isFinite(grade.points)) {
-    return 'Grading did not produce a valid score';
-  }
-  const maxPoints = problem.total_points;
+  const maxPoints = problem.total_points ?? 1;
   if (typeof maxPoints !== 'number' || !Number.isFinite(maxPoints) || maxPoints <= 0) {
     return 'Missing or invalid maximum points';
   }
@@ -198,6 +219,14 @@ function buildGradePayload(
     }
   }
   const quotient = Math.max(0, Math.min(1, grade.points / maxPoints));
+  const comment = {
+    courseId: quiz.courseId,
+    semesterId: quiz.courseTerm,
+    quizId: quiz.id,
+    quizName: title,
+    quizTime: Number.isFinite(quiz.quizStartTs) ? new Date(quiz.quizStartTs).toJSON() : null,
+  } satisfies QuizEventComment;
+
   return {
     type: 'problem-answer',
     learner: grade.userId,
@@ -210,7 +239,9 @@ function buildGradePayload(
       quotient,
     })),
     time: postedTimestamp.toISOString(),
-    comment: title,
+    comment: Object.values(comment)
+      .filter((value) => value !== null)
+      .join(' · '),
   };
 }
 
@@ -239,41 +270,39 @@ function previewQuizSync(
   existing: boolean
 ) {
   const counts = countEventStatuses(tracker.eventStatus);
-  const reviewReasons: Record<string, number> = {};
+  const remaining = counts.pending + counts.failed;
+  const title = formatQuizTitle(tracker.title);
+  const blockedReasons: Record<string, number> = {};
   let ready = 0;
-  let example: ProblemAnswerEvent | undefined;
   let trackedGrades = 0;
   for (const grade of grades) {
     const status = tracker.eventStatus[grade.userId]?.[grade.problemId];
     if (!status || status === 'completed') continue;
     trackedGrades++;
-    const payload = buildGradePayload(quiz, tracker.title, grade);
+    const payload = buildGradePayload(quiz, title, grade);
     if (typeof payload === 'string') {
-      reviewReasons[payload] = (reviewReasons[payload] ?? 0) + 1;
+      blockedReasons[payload] = (blockedReasons[payload] ?? 0) + 1;
       continue;
     }
     ready++;
-    example ??= { ...payload, learner: '<redacted>' };
   }
-  const missing = counts.pending + counts.failed - trackedGrades;
-  if (missing > 0) reviewReasons['Tracked grade is missing'] = missing;
-  console.log(
-    JSON.stringify(
-      {
-        quizId: quiz.id,
-        title: tracker.title,
-        tracker: existing ? 'reuse' : 'create',
-        expectedEvents: tracker.expectedEvents,
-        completed: counts.completed,
-        ready,
-        needsReview: counts.pending + counts.failed - ready,
-        reviewReasons,
-        example,
-      },
-      null,
-      2
-    )
-  );
+  const missing = remaining - trackedGrades;
+  if (missing > 0) blockedReasons['Tracked grade is missing'] = missing;
+
+  const lines = [
+    '',
+    `Dry run · ${title}`,
+    `Quiz ID                 ${quiz.id}`,
+    `Saved sync progress     ${existing ? 'Would be reused' : 'Would be created'}`,
+    `Results to sync         ${remaining}`,
+    `Previously accepted     ${counts.completed}`,
+    `Ready to send           ${ready}`,
+    `Blocked                 ${remaining - ready}`,
+  ];
+  for (const [reason, count] of Object.entries(blockedReasons)) {
+    lines.push(`  ${count} × ${reason}`);
+  }
+  console.log(lines.join('\n'));
 }
 
 async function deliverQuiz(params: {
@@ -286,6 +315,7 @@ async function deliverQuiz(params: {
   releaseFrom: number | undefined;
 }) {
   const { tracker, files, query, delivery, signal, delayMs, releaseFrom } = params;
+  const title = formatQuizTitle(tracker.title);
   for (const [userId, events] of Object.entries(tracker.eventStatus)) {
     signal.throwIfAborted();
     const quiz = getQuiz(tracker.quizId);
@@ -307,7 +337,7 @@ async function deliverQuiz(params: {
         console.log(`[${quiz.id}] Tracked grade is missing`);
         continue;
       }
-      const payload = buildGradePayload(current, tracker.title, grade);
+      const payload = buildGradePayload(current, title, grade);
       if (typeof payload === 'string') {
         console.log(`[${quiz.id}] ${payload}`);
         continue;
@@ -365,17 +395,22 @@ export async function syncQuizResultsToLmp() {
     return;
   }
   if (!wait) throw new Error('Set waitfordays');
+
   const delayMs = Number(wait) * DAY_MS;
+
   if (releaseFrom !== undefined && !Number.isFinite(releaseFrom)) {
     throw new Error('LMP_QUIZ_RELEASE_FROM must be an ISO date or timestamp');
   }
   if (!DRY_RUN && releaseFrom === undefined) {
     throw new Error('Set LMP_QUIZ_RELEASE_FROM for live sending');
   }
+
   if (!quizDirectory) throw new Error('Set QUIZ_INFO_DIR');
+
   if (resolve(quizDirectory) === trackerDirectory) {
     throw new Error('Use separate quiz and tracking directories');
   }
+
   const files = quizLmpTrackingFiles(trackerDirectory);
   const delivery = DRY_RUN ? undefined : deliveryConfig();
   const { host, user, database } = db.getConfig();
