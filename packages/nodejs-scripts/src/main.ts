@@ -15,8 +15,8 @@ import { wipeAnonAccounts } from './wipeAnonAccounts';
 switch (process.env.SCRIPT_NAME) {
   case 'syncQuizResultsToLmp':
     syncQuizResultsToLmp().catch((err) => {
-      console.error(err.message);
-      process.exitCode = 1;
+      console.error(err);
+      process.exit(1);
     });
     break;
   case 'checkIdmEmailMappingCoverage':

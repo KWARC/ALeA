@@ -6,51 +6,64 @@ import {
 } from '@alea/node-utils';
 import { getQuizPhase } from '@alea/quiz-utils';
 import { ALL_DIMENSIONS, Phase, ProblemAnswerEvent, QuizWithStatus } from '@alea/spec';
-import { config as loadEnv } from 'dotenv';
-import { convert } from 'html-to-text';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mysql from 'serverless-mysql';
-import { countEventStatuses, QuizTracking, quizLmpTrackingFiles } from './quizLmpTrackingFile';
+import { countEventStatuses, quizLmpTrackingFiles, QuizTracking } from './quizLmpTrackingFile';
+
+const DRY_RUN = true;
+
+const {
+  waitfordays: wait,
+  LMP_QUIZ_RELEASE_FROM: releaseFromSetting,
+  QUIZ_INFO_DIR: quizDirectory,
+  LMP_QUIZ_INFO_DIR,
+  LMP_QUIZ_EVENTS_URL: endpointUrl,
+  LMP_QUIZ_AUTHORIZATION: authorization,
+} = process.env;
 
 const LOCK = 'syncQuizResultsToLmp';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REQUEST_INTERVAL_MS = 200;
 const REQUEST_TIMEOUT_MS = 15_000;
 
+const releaseFrom = releaseFromSetting ? Date.parse(releaseFromSetting) : undefined;
+const trackerDirectory = resolve(LMP_QUIZ_INFO_DIR || 'LMPquizInfo');
+
+let activeController: AbortController | undefined;
+const db = mysql({
+  config: {
+    host: process.env.MYSQL_HOST,
+    port: +(process.env.MYSQL_PORT || 3306),
+    database: process.env.MYSQL_GRADING_DATABASE,
+    user: process.env.MYSQL_USER,
+    password: process.env.MYSQL_PASSWORD,
+    timezone: 'Z',
+    connectTimeout: 5000,
+  },
+  maxRetries: 0,
+  onError: () => activeController?.abort(new Error('Lost the grading database connection')),
+});
+
 type Grade = {
   gradingId: number;
   userId: string;
   problemId: string;
-  points: number | null;
+  points: number;
   postedTimestamp: Date | null;
 };
 
 type Delivery = { endpoint: URL; authorization: string };
 type Query = <T>(sql: string, parameters?: string[]) => Promise<T>;
 type TrackingFiles = ReturnType<typeof quizLmpTrackingFiles>;
-type BuildPayload = (
-  quiz: QuizWithStatus,
-  title: string,
-  grade: Grade
-) => ProblemAnswerEvent | string;
 const manualReleaseTimes = new WeakMap<QuizWithStatus, number | undefined>();
 
-function requiredEnv(name: string) {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`Set ${name}`);
-  return value;
-}
-
 function deliveryConfig(): Delivery {
-  let endpoint: URL;
-  try {
-    endpoint = new URL(requiredEnv('LMP_QUIZ_EVENTS_URL'));
-  } catch {
+  if (!endpointUrl || !URL.canParse(endpointUrl)) {
     throw new Error('Set LMP_QUIZ_EVENTS_URL to the LMP service ingestion URL');
   }
+  const endpoint = new URL(endpointUrl);
   if (
     !['https:', 'http:'].includes(endpoint.protocol) ||
     endpoint.username ||
@@ -64,7 +77,8 @@ function deliveryConfig(): Delivery {
       'LMP_QUIZ_EVENTS_URL must identify an LMP service route that accepts the target learner'
     );
   }
-  return { endpoint, authorization: requiredEnv('LMP_QUIZ_AUTHORIZATION') };
+  if (!authorization) throw new Error('Set LMP_QUIZ_AUTHORIZATION');
+  return { endpoint, authorization };
 }
 
 function findManualRelease(quiz: QuizWithStatus): number | undefined {
@@ -72,26 +86,29 @@ function findManualRelease(quiz: QuizWithStatus): number | undefined {
   let released = quiz;
   // The first version of the current manual release has an unambiguous update time.
   for (let version = quiz.version - 1; version >= 0; version--) {
+    const backupPath = getBackupQuizFilePath(quiz.id, version);
+    if (!backupPath) return undefined;
     let previous: QuizWithStatus;
     try {
-      previous = JSON.parse(readFileSync(getBackupQuizFilePath(quiz.id, version), 'utf8'));
+      previous = JSON.parse(readFileSync(backupPath, 'utf8'));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
       throw error;
     }
     if (previous?.id !== quiz.id || previous.version !== version) return undefined;
-    if (previous.manuallySetPhase !== Phase.FEEDBACK_RELEASED) {
-      if (!previous.manuallySetPhase || previous.manuallySetPhase === Phase.UNSET) {
-        const automatic = Math.max(
-          previous.quizStartTs,
-          previous.quizEndTs,
-          previous.feedbackReleaseTs
-        );
-        if (Number.isFinite(automatic) && automatic <= released.updatedAt) return automatic;
-      }
-      break;
+    if (previous.manuallySetPhase === Phase.FEEDBACK_RELEASED) {
+      released = previous;
+      continue;
     }
-    released = previous;
+    if (!previous.manuallySetPhase || previous.manuallySetPhase === Phase.UNSET) {
+      const automatic = Math.max(
+        previous.quizStartTs,
+        previous.quizEndTs,
+        previous.feedbackReleaseTs
+      );
+      if (Number.isFinite(automatic) && automatic <= released.updatedAt) return automatic;
+    }
+    break;
   }
   return Number.isFinite(released.updatedAt) ? released.updatedAt : undefined;
 }
@@ -102,7 +119,7 @@ function releaseTime(quiz: QuizWithStatus): number | undefined {
   return manualReleaseTimes.get(quiz);
 }
 
-function eligible(quiz: QuizWithStatus, delayMs: number, releaseFrom: number | undefined) {
+function isQuizEligible(quiz: QuizWithStatus, delayMs: number, releaseFrom: number | undefined) {
   if (getQuizPhase(quiz) !== Phase.FEEDBACK_RELEASED) return false;
   const releasedAt = releaseTime(quiz);
   if (releasedAt === undefined || !Number.isFinite(releasedAt)) {
@@ -112,12 +129,11 @@ function eligible(quiz: QuizWithStatus, delayMs: number, releaseFrom: number | u
       releaseFrom === undefined
     );
   }
-  return (
-    Date.now() >= releasedAt + delayMs && (releaseFrom === undefined || releasedAt >= releaseFrom)
-  );
+  if (releaseFrom !== undefined && releasedAt < releaseFrom) return false;
+  return Date.now() >= releasedAt + delayMs;
 }
 
-function latestGrades(query: Query, quizId: string, userId?: string) {
+function readLatestGrades(query: Query, quizId: string, userId?: string) {
   return query<Grade[]>(
     `SELECT gradingId, userId, problemId, points, postedTimestamp
      FROM (
@@ -135,17 +151,16 @@ function latestGrades(query: Query, quizId: string, userId?: string) {
   );
 }
 
-function gradePayload(
+function buildGradePayload(
   quiz: QuizWithStatus,
   title: string,
-  grade: Grade,
-  verifiedZeroGrades: Set<number>
+  grade: Grade
 ): ProblemAnswerEvent | string {
   const problem = quiz.problems[grade.problemId]?.problem;
   if (!problem || !grade.userId || !/^https?:\/\//i.test(grade.problemId)) {
     return 'Missing learner or question metadata';
   }
-  if (grade.points === null || !Number.isFinite(grade.points)) {
+  if (!Number.isFinite(grade.points)) {
     return 'Grading did not produce a valid score';
   }
   const maxPoints = problem.total_points;
@@ -156,19 +171,17 @@ function gradePayload(
   if (!(postedTimestamp instanceof Date) || !Number.isFinite(postedTimestamp.getTime())) {
     return 'Missing or invalid server save timestamp';
   }
-  if (grade.points === 0 && !verifiedZeroGrades.has(grade.gradingId))
-    return 'Unverified zero score';
   if (!problem.objectives?.length) return 'Missing learning objectives';
   const dimensionsByConcept = new Map<string, Set<string>>();
   for (const objective of problem.objectives) {
     if (!Array.isArray(objective)) return 'Invalid learning objective';
     const [rawDimension, uri] = objective;
-    if (typeof rawDimension !== 'string' || typeof uri !== 'string')
+    if (typeof rawDimension !== 'string' || typeof uri !== 'string') {
       return 'Invalid learning objective';
+    }
     const name = rawDimension.toLowerCase();
-    const dimension = ALL_DIMENSIONS.find(
-      (value) => value.toLowerCase() === (name === 'analyze' ? 'analyse' : name)
-    );
+    const normalizedDimension = name === 'analyze' ? 'analyse' : name;
+    const dimension = ALL_DIMENSIONS.find((value) => value.toLowerCase() === normalizedDimension);
     if (!dimension) return 'Invalid learning objective';
     let concept: string;
     try {
@@ -177,8 +190,12 @@ function gradePayload(
       return 'Invalid learning objective URI';
     }
     if (!/^https?:\/\//i.test(concept)) return 'Invalid learning objective URI';
-    if (!dimensionsByConcept.has(concept)) dimensionsByConcept.set(concept, new Set());
-    dimensionsByConcept.get(concept).add(dimension);
+    const dimensions = dimensionsByConcept.get(concept);
+    if (dimensions) {
+      dimensions.add(dimension);
+    } else {
+      dimensionsByConcept.set(concept, new Set([dimension]));
+    }
   }
   const quotient = Math.max(0, Math.min(1, grade.points / maxPoints));
   return {
@@ -206,7 +223,7 @@ function newTracker(quiz: QuizWithStatus, grades: Grade[]): QuizTracking {
   const now = new Date().toISOString();
   return {
     quizId: quiz.id,
-    title: convert(quiz.title, { wordwrap: false }).replace(/\s+/g, ' ').trim(),
+    title: quiz.title,
     status: 'pending',
     expectedEvents: grades.length,
     eventStatus,
@@ -215,12 +232,11 @@ function newTracker(quiz: QuizWithStatus, grades: Grade[]): QuizTracking {
   };
 }
 
-function preview(
+function previewQuizSync(
   quiz: QuizWithStatus,
   tracker: QuizTracking,
   grades: Grade[],
-  existing: boolean,
-  buildPayload: BuildPayload
+  existing: boolean
 ) {
   const counts = countEventStatuses(tracker.eventStatus);
   const reviewReasons: Record<string, number> = {};
@@ -229,15 +245,15 @@ function preview(
   let trackedGrades = 0;
   for (const grade of grades) {
     const status = tracker.eventStatus[grade.userId]?.[grade.problemId];
-    if (!status) continue;
-    if (status === 'completed') continue;
+    if (!status || status === 'completed') continue;
     trackedGrades++;
-    const payload = buildPayload(quiz, tracker.title, grade);
-    if (typeof payload === 'string') reviewReasons[payload] = (reviewReasons[payload] ?? 0) + 1;
-    else {
-      ready++;
-      example ??= { ...payload, learner: '<redacted>' };
+    const payload = buildGradePayload(quiz, tracker.title, grade);
+    if (typeof payload === 'string') {
+      reviewReasons[payload] = (reviewReasons[payload] ?? 0) + 1;
+      continue;
     }
+    ready++;
+    example ??= { ...payload, learner: '<redacted>' };
   }
   const missing = counts.pending + counts.failed - trackedGrades;
   if (missing > 0) reviewReasons['Tracked grade is missing'] = missing;
@@ -260,42 +276,42 @@ function preview(
   );
 }
 
-async function deliverQuiz(
-  tracker: QuizTracking,
-  files: TrackingFiles,
-  readGrades: (quizId: string, userId: string) => Promise<Grade[]>,
-  buildPayload: BuildPayload,
-  delivery: Delivery,
-  signal: AbortSignal,
-  isEligible: (quiz: QuizWithStatus) => boolean
-) {
+async function deliverQuiz(params: {
+  tracker: QuizTracking;
+  files: TrackingFiles;
+  query: Query;
+  delivery: Delivery;
+  signal: AbortSignal;
+  delayMs: number;
+  releaseFrom: number | undefined;
+}) {
+  const { tracker, files, query, delivery, signal, delayMs, releaseFrom } = params;
   for (const [userId, events] of Object.entries(tracker.eventStatus)) {
     signal.throwIfAborted();
     const quiz = getQuiz(tracker.quizId);
-    if (!quiz || !isEligible(quiz)) {
+    if (!quiz || !isQuizEligible(quiz, delayMs, releaseFrom)) {
       console.log(`[${tracker.quizId}] Quiz is no longer eligible`);
       break;
     }
     if (Object.values(events).every((status) => status === 'completed')) continue;
     const grades = new Map(
-      (await readGrades(quiz.id, userId)).map((grade) => [grade.problemId, grade])
+      (await readLatestGrades(query, quiz.id, userId)).map((grade) => [grade.problemId, grade])
     );
     for (const [uri, status] of Object.entries(events)) {
       if (status === 'completed') continue;
       signal.throwIfAborted();
       const current = getQuiz(quiz.id);
-      if (!current || !isEligible(current)) break;
+      if (!current || !isQuizEligible(current, delayMs, releaseFrom)) break;
       const grade = grades.get(uri);
-      const payload = grade
-        ? buildPayload(current, tracker.title, grade)
-        : 'Tracked grade is missing';
+      if (!grade) {
+        console.log(`[${quiz.id}] Tracked grade is missing`);
+        continue;
+      }
+      const payload = buildGradePayload(current, tracker.title, grade);
       if (typeof payload === 'string') {
         console.log(`[${quiz.id}] ${payload}`);
         continue;
       }
-      const eventKey = createHash('sha256')
-        .update(JSON.stringify([quiz.id, userId, uri]))
-        .digest('hex');
       let statusCode: number | undefined;
       try {
         const response = await fetch(delivery.endpoint, {
@@ -303,7 +319,6 @@ async function deliverQuiz(
           headers: {
             Authorization: delivery.authorization,
             'Content-Type': 'application/json',
-            'Idempotency-Key': `"${eventKey}"`,
           },
           body: JSON.stringify(payload),
           redirect: 'error',
@@ -316,11 +331,8 @@ async function deliverQuiz(
       }
       signal.throwIfAborted();
       if (statusCode !== 200) {
-        console.log(
-          `[${quiz.id}] Grade ${grade.gradingId}: ${
-            statusCode ? `HTTP ${statusCode}` : 'delivery outcome unknown'
-          }`
-        );
+        const outcome = statusCode ? `HTTP ${statusCode}` : 'delivery outcome unknown';
+        console.log(`[${quiz.id}] Grade ${grade.gradingId}: ${outcome}`);
       }
       await files.updateEventStatus(
         quiz.id,
@@ -348,71 +360,49 @@ async function deliverQuiz(
 }
 
 export async function syncQuizResultsToLmp() {
-  loadEnv({ path: join(process.cwd(), 'packages/nodejs-scripts/.env.local'), quiet: true });
-  loadEnv({ path: join(process.cwd(), 'packages/alea-frontend/.env.local'), quiet: true });
-  const wait = requiredEnv('waitfordays');
-  if (!/^[0-2]$/.test(wait)) throw new Error('waitfordays must be 0, 1, or 2');
-  if (
-    process.env.LMP_QUIZ_DRY_RUN !== undefined &&
-    !/^(true|false)$/.test(process.env.LMP_QUIZ_DRY_RUN)
-  ) {
-    throw new Error('LMP_QUIZ_DRY_RUN must be true or false');
+  if (activeController) {
+    console.log('Another quiz sync is in progress');
+    return;
   }
-  const dryRun = process.env.LMP_QUIZ_DRY_RUN === 'true';
-  const verifiedIds = process.env.LMP_QUIZ_VERIFIED_ZERO_GRADING_IDS?.trim();
-  const verifiedZeroGrades = new Set(
-    verifiedIds ? verifiedIds.split(',').map((value) => Number(value.trim())) : []
-  );
-  if ([...verifiedZeroGrades].some((id) => !Number.isSafeInteger(id) || id <= 0)) {
-    throw new Error('LMP_QUIZ_VERIFIED_ZERO_GRADING_IDS must contain positive grading IDs');
-  }
-  const buildPayload: BuildPayload = (quiz, title, grade) =>
-    gradePayload(quiz, title, grade, verifiedZeroGrades);
-  const quizIds = process.env.LMP_QUIZ_IDS?.split(',')
-    .map((id) => id.trim())
-    .filter(Boolean);
-  const releaseFrom = process.env.LMP_QUIZ_RELEASE_FROM
-    ? Date.parse(process.env.LMP_QUIZ_RELEASE_FROM)
-    : undefined;
+  if (!wait) throw new Error('Set waitfordays');
+  const delayMs = Number(wait) * DAY_MS;
   if (releaseFrom !== undefined && !Number.isFinite(releaseFrom)) {
     throw new Error('LMP_QUIZ_RELEASE_FROM must be an ISO date or timestamp');
   }
-  if (!dryRun && !quizIds?.length && releaseFrom === undefined) {
-    throw new Error('Set LMP_QUIZ_IDS or LMP_QUIZ_RELEASE_FROM for live sending');
+  if (!DRY_RUN && releaseFrom === undefined) {
+    throw new Error('Set LMP_QUIZ_RELEASE_FROM for live sending');
   }
-  const quizDirectory = resolve(requiredEnv('QUIZ_INFO_DIR'));
-  const trackerDirectory = resolve(process.env.LMP_QUIZ_INFO_DIR || 'LMPquizInfo');
-  if (quizDirectory === trackerDirectory)
+  if (!quizDirectory) throw new Error('Set QUIZ_INFO_DIR');
+  if (resolve(quizDirectory) === trackerDirectory) {
     throw new Error('Use separate quiz and tracking directories');
+  }
   const files = quizLmpTrackingFiles(trackerDirectory);
-  const delivery = dryRun ? undefined : deliveryConfig();
+  const delivery = DRY_RUN ? undefined : deliveryConfig();
+  const { host, user, database } = db.getConfig();
+
+  if (!host) throw new Error('Set MYSQL_HOST');
+  if (!user) throw new Error('Set MYSQL_USER');
+  if (!database) throw new Error('Set MYSQL_GRADING_DATABASE');
+
   const controller = new AbortController();
-  const db = mysql({
-    config: {
-      host: requiredEnv('MYSQL_HOST'),
-      port: Number(process.env.MYSQL_PORT || 3306),
-      user: requiredEnv('MYSQL_USER'),
-      password: process.env.MYSQL_PASSWORD,
-      database: requiredEnv('MYSQL_GRADING_DATABASE'),
-      timezone: 'Z',
-      connectTimeout: 5000,
-    },
-    maxRetries: 0,
-    manageConns: false,
-    onError: () => controller.abort(new Error('Lost the grading database connection')),
-  });
   let releaseLock: (() => Promise<unknown>) | undefined;
+  activeController = controller;
   try {
     await db.connect();
     const client = db.getClient();
     // Use the original session for every query so reconnects cannot lose the run lock.
-    const query: Query = <T>(sql: string, parameters: string[] = []) =>
-      new Promise<T>((resolve, reject) => {
-        client.query(sql, parameters, (error, rows) =>
-          error ? reject(error) : resolve(rows as T)
-        );
+    const query = <T>(sql: string, parameters: string[] = []): Promise<T> => {
+      return new Promise((resolve, reject) => {
+        client.query(sql, parameters, (error, rows) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          resolve(rows as T);
+        });
       });
-    if (dryRun) {
+    };
+    if (DRY_RUN) {
       await query('SET SESSION TRANSACTION READ ONLY');
     } else {
       const [lock] = await query<{ acquired: number | null }[]>(
@@ -427,45 +417,41 @@ export async function syncQuizResultsToLmp() {
       releaseLock = () => query('SELECT RELEASE_LOCK(?)', [LOCK]);
     }
     await query("SET SESSION time_zone = '+00:00'");
-    const readGrades = (quizId: string, userId?: string) => latestGrades(query, quizId, userId);
-    const isEligible = (quiz: QuizWithStatus) => eligible(quiz, Number(wait) * DAY_MS, releaseFrom);
-    const quizzes = getAllQuizzes().filter((quiz) => !quizIds?.length || quizIds.includes(quiz.id));
-    for (const id of quizIds ?? []) {
-      if (!quizzes.some((quiz) => quiz.id === id)) throw new Error(`Quiz not found: ${id}`);
-    }
-    for (const quiz of quizzes) {
+    for (const quiz of getAllQuizzes()) {
       controller.signal.throwIfAborted();
-      if (!isEligible(quiz)) {
+      if (!isQuizEligible(quiz, delayMs, releaseFrom)) {
         console.log(`[${quiz.id}] Skipped: feedback release or waitfordays condition is unmet`);
         continue;
       }
       const existing = await files.get(quiz.id);
-      if (existing?.status === 'completed' && !dryRun) continue;
-      const grades = dryRun || !existing ? await readGrades(quiz.id) : [];
-      const tracker = existing ?? newTracker(quiz, grades);
-      if (dryRun) {
-        preview(quiz, tracker, grades, Boolean(existing), buildPayload);
+      if (!delivery) {
+        const grades = await readLatestGrades(query, quiz.id);
+        const tracker = existing ?? newTracker(quiz, grades);
+        previewQuizSync(quiz, tracker, grades, Boolean(existing));
         continue;
       }
+      if (existing?.status === 'completed') continue;
+      const tracker = existing ?? newTracker(quiz, await readLatestGrades(query, quiz.id));
       invalidateQuizCache();
       const current = getQuiz(quiz.id);
-      if (!current || !isEligible(current)) continue;
+      if (!current || !isQuizEligible(current, delayMs, releaseFrom)) continue;
       controller.signal.throwIfAborted();
       if (!existing) await files.create(tracker);
-      await deliverQuiz(
+      await deliverQuiz({
         tracker,
         files,
-        readGrades,
-        buildPayload,
+        query,
         delivery,
-        controller.signal,
-        isEligible
-      );
+        signal: controller.signal,
+        delayMs,
+        releaseFrom,
+      });
     }
   } finally {
     try {
       if (!controller.signal.aborted) await releaseLock?.();
     } finally {
+      activeController = undefined;
       db.quit();
     }
   }
