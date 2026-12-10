@@ -1,5 +1,5 @@
 import { MathJaxContext } from '@alea/mathjax';
-import { PositionProvider, ServerLinksContext, FTMLReadyContext } from '@alea/stex-react-renderer';
+import { ServerLinksContext, FTMLReadyContext } from '@alea/stex-react-renderer';
 import { initialize } from '@flexiformal/ftml-react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
@@ -154,7 +154,6 @@ function CustomApp({ Component, pageProps }: AppProps) {
               <CssBaseline/>
               <MathJaxContext>
                 <FTMLReadyContext.Provider value={readyToRender}>
-                  <PositionProvider>
                     <UserContextProvider>
                       <IsLoggedInProvider>
                         <EmailCollectGuard>
@@ -175,7 +174,6 @@ function CustomApp({ Component, pageProps }: AppProps) {
                         </EmailCollectGuard>
                       </IsLoggedInProvider>
                     </UserContextProvider>
-                  </PositionProvider>
                 </FTMLReadyContext.Provider>
               </MathJaxContext>
             </ThemeProvider>
