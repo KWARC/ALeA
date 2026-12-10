@@ -10,10 +10,11 @@ The event's `comment` contains the course ID, semester ID, quiz ID, quiz name, a
 
 The sync uses `const DRY_RUN = true` in `src/syncQuizResultsToLmp.ts`, like `updateGradingDatabase`. From the workspace root, build the scripts and preview eligible quizzes in `QUIZ_INFO_DIR` with the local ALeA database configuration. To preview one quiz, point `QUIZ_INFO_DIR` at a directory containing its JSON definition and any version backups.
 
+The sync loads `packages/alea-frontend/.env.local` and `packages/nodejs-scripts/.env.local` when available. Values set in the launch environment take precedence, followed by the frontend file and then the scripts file.
+
 ```sh
 pnpm exec nx build nodejs-scripts
-SCRIPT_NAME=syncQuizResultsToLmp waitfordays=0 \
-  node --env-file=packages/alea-frontend/.env.local dist/packages/nodejs-scripts/main.js
+SCRIPT_NAME=syncQuizResultsToLmp waitfordays=0 node dist/packages/nodejs-scripts/main.js
 ```
 
 The dry run shows whether saved sync progress would be created or reused. It counts the results still to sync, breaks that count into ready and blocked results, and shows how many were previously accepted. It lists reasons for blocked results and uses a read-only database session.
@@ -23,11 +24,11 @@ The dry run shows whether saved sync progress would be created or reused. It cou
 - Set `DRY_RUN` to `false` in `src/syncQuizResultsToLmp.ts` and rebuild the scripts to enable live delivery.
 - Set `LMP_QUIZ_EVENTS_URL` and `LMP_QUIZ_AUTHORIZATION` to the approved service endpoint and its full authorization header value. The endpoint must accept the payload's learner ID and return HTTP `200` for accepted events. The current student `/lmp/input/events` route takes the learner from the JWT.
 - Set `LMP_QUIZ_RELEASE_FROM` to the earliest feedback release date or timestamp to include in the live rollout. Set `LMP_QUIZ_INFO_DIR` to a private, persistent directory. It defaults to `LMPquizInfo` in the workspace and stores one `<quizId>.json` per quiz.
-- Supply the usual `MYSQL_*` settings and the quiz directory through the launch environment or an env file loaded with Node's `--env-file` flag. When using both local files, pass `--env-file=packages/nodejs-scripts/.env.local` before `--env-file=packages/alea-frontend/.env.local`. The launch environment takes precedence, followed by the frontend file and then the scripts file. Set the scheduler's timezone to `Asia/Kolkata` and run at 8 a.m. IST.
+- Supply the usual `MYSQL_*` settings and the quiz directory through the launch environment or the local env files. Set the scheduler's timezone to `Asia/Kolkata` and run at 8 a.m. IST.
 
 ```cron
 CRON_TZ=Asia/Kolkata
-0 8 * * * cd /path/to/ALeA && SCRIPT_NAME=syncQuizResultsToLmp node --env-file=packages/alea-frontend/.env.local dist/packages/nodejs-scripts/main.js
+0 8 * * * cd /path/to/ALeA && SCRIPT_NAME=syncQuizResultsToLmp node dist/packages/nodejs-scripts/main.js
 ```
 
 Set `waitfordays` in the scheduler environment or script configuration. A tracker marks an event `completed` on HTTP `200`, which means queue acceptance for the current LMP event contract. If LMP accepts an event and the script misses the acknowledgement, a later run may submit it again.

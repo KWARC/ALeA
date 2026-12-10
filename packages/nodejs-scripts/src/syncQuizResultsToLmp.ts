@@ -6,46 +6,22 @@ import {
 } from '@alea/node-utils';
 import { getQuizPhase } from '@alea/quiz-utils';
 import { ALL_DIMENSIONS, Phase, ProblemAnswerEvent, QuizWithStatus } from '@alea/spec';
+import { config as loadEnv } from 'dotenv';
 import { convert } from 'html-to-text';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mysql from 'serverless-mysql';
 import { countEventStatuses, quizLmpTrackingFiles, QuizTracking } from './quizLmpTrackingFile';
 
 const DRY_RUN = true;
 
-const {
-  waitfordays: wait,
-  LMP_QUIZ_RELEASE_FROM: releaseFromSetting,
-  QUIZ_INFO_DIR: quizDirectory,
-  LMP_QUIZ_INFO_DIR,
-  LMP_QUIZ_EVENTS_URL: endpointUrl,
-  LMP_QUIZ_AUTHORIZATION: authorization,
-} = process.env;
-
 const LOCK = 'syncQuizResultsToLmp';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REQUEST_INTERVAL_MS = 200;
 const REQUEST_TIMEOUT_MS = 15_000;
 
-const releaseFrom = releaseFromSetting ? Date.parse(releaseFromSetting) : undefined;
-const trackerDirectory = resolve(LMP_QUIZ_INFO_DIR || 'LMPquizInfo');
-
 let activeController: AbortController | undefined;
-const db = mysql({
-  config: {
-    host: process.env.MYSQL_HOST,
-    port: +(process.env.MYSQL_PORT || 3306),
-    database: process.env.MYSQL_GRADING_DATABASE,
-    user: process.env.MYSQL_USER,
-    password: process.env.MYSQL_PASSWORD,
-    timezone: 'Z',
-    connectTimeout: 5000,
-  },
-  maxRetries: 0,
-  onError: () => activeController?.abort(new Error('Lost the grading database connection')),
-});
 
 type Grade = {
   gradingId: number;
@@ -68,7 +44,13 @@ type Query = <T>(sql: string, parameters?: string[]) => Promise<T>;
 type TrackingFiles = ReturnType<typeof quizLmpTrackingFiles>;
 const manualReleaseTimes = new WeakMap<QuizWithStatus, number | undefined>();
 
+function loadDotenv() {
+  loadEnv({ path: join(process.cwd(), 'packages/alea-frontend/.env.local') });
+  loadEnv({ path: join(process.cwd(), 'packages/nodejs-scripts/.env.local') });
+}
+
 function deliveryConfig(): Delivery {
+  const { LMP_QUIZ_EVENTS_URL: endpointUrl, LMP_QUIZ_AUTHORIZATION: authorization } = process.env;
   if (!endpointUrl || !URL.canParse(endpointUrl)) {
     throw new Error('Set LMP_QUIZ_EVENTS_URL to the LMP service ingestion URL');
   }
@@ -394,9 +376,19 @@ export async function syncQuizResultsToLmp() {
     console.log('Another quiz sync is in progress');
     return;
   }
+
+  loadDotenv();
+
+  const {
+    waitfordays: wait,
+    LMP_QUIZ_RELEASE_FROM: releaseFromSetting,
+    QUIZ_INFO_DIR: quizDirectory,
+    LMP_QUIZ_INFO_DIR,
+  } = process.env;
   if (!wait) throw new Error('Set waitfordays');
 
   const delayMs = Number(wait) * DAY_MS;
+  const releaseFrom = releaseFromSetting ? Date.parse(releaseFromSetting) : undefined;
 
   if (releaseFrom !== undefined && !Number.isFinite(releaseFrom)) {
     throw new Error('LMP_QUIZ_RELEASE_FROM must be an ISO date or timestamp');
@@ -407,19 +399,33 @@ export async function syncQuizResultsToLmp() {
 
   if (!quizDirectory) throw new Error('Set QUIZ_INFO_DIR');
 
+  const trackerDirectory = resolve(LMP_QUIZ_INFO_DIR || 'LMPquizInfo');
   if (resolve(quizDirectory) === trackerDirectory) {
     throw new Error('Use separate quiz and tracking directories');
   }
 
   const files = quizLmpTrackingFiles(trackerDirectory);
   const delivery = DRY_RUN ? undefined : deliveryConfig();
+  const controller = new AbortController();
+  const db = mysql({
+    config: {
+      host: process.env.MYSQL_HOST,
+      port: +(process.env.MYSQL_PORT || 3306),
+      database: process.env.MYSQL_GRADING_DATABASE,
+      user: process.env.MYSQL_USER,
+      password: process.env.MYSQL_PASSWORD,
+      timezone: 'Z',
+      connectTimeout: 5000,
+    },
+    maxRetries: 0,
+    onError: () => controller.abort(new Error('Lost the grading database connection')),
+  });
   const { host, user, database } = db.getConfig();
 
   if (!host) throw new Error('Set MYSQL_HOST');
   if (!user) throw new Error('Set MYSQL_USER');
   if (!database) throw new Error('Set MYSQL_GRADING_DATABASE');
 
-  const controller = new AbortController();
   let releaseLock: (() => Promise<unknown>) | undefined;
   activeController = controller;
   try {
