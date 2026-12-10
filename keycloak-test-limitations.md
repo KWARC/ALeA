@@ -17,6 +17,32 @@ oauth2-proxy + keycloak and server-side JWT verification. This is a test, not th
 
 Required env on the server: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE` (optional `KEYCLOAK_JWKS_URL`).
 
+## Local development: fake keycloak + oauth2-proxy (no Bearer special case)
+
+The backend has exactly one token path: read `X-Auth-Request-Access-Token`, verify RS256 against the
+issuer's JWKS, check `iss`/`aud`. Locally we fake the *infrastructure*, not the token handling:
+
+- `pages/api/public/oauth2/{start,callback,userinfo,sign_out,auth,certs}.ts`, served at `/oauth2/*`
+  through a rewrite in `next.config.js` (on staging/prod traefik answers `/oauth2/*` first; the handlers
+  also 404 unless `NEXT_PUBLIC_SITE_VERSION=development`).
+- `start?rd=...&sub=...&given_name=...&family_name=...&email=...` creates the session (no real login);
+  without `sub` it shows a form. It mints a real RS256 JWT (kid `local-fake-key`, keycloak-like claims,
+  `aud` = [KEYCLOAK_AUDIENCE, account]) with a throw-away key pair created at first use (cached on
+  `globalThis`; restarting the dev server logs everyone out) and stores it in the HttpOnly cookie
+  `_oauth2_local`. `certs` publishes the public key as JWKS.
+- `middleware.ts` plays traefik for `/api/*` (only when `NEXT_PUBLIC_SITE_VERSION=development`): it drops any client-supplied
+  `x-auth-request-access-token` and sets it from the `_oauth2_local` cookie.
+- Local `.env.local` points the normal env vars at the fake issuer:
+  `KEYCLOAK_ISSUER=http://localhost:4200/oauth2`, `KEYCLOAK_AUDIENCE=app-alea`,
+  `KEYCLOAK_JWKS_URL=http://localhost:4200/oauth2/certs`.
+- Fake users: the existing fake-login UI (double-click on `/login`) calls
+  `/oauth2/start?sub=fake_<abc>&given_name=Fake&family_name=<abc>&email=fake_<abc>@fake.invalid`, so
+  the `sub` is always `fake_xxx`. The normal sign-in button hits `/oauth2/start?rd=` (a claims form
+  locally, the real keycloak login on staging/prod).
+- Fake login does NOT work on staging/prod (traefik ignores the extra params and starts the real login).
+  Local-only limits: no real login, anyone with access to the dev server can be anyone, LMP does not
+  accept these tokens.
+
 ## Limitations vs. the production target
 
 | Area | This test | Production target |
@@ -26,7 +52,7 @@ Required env on the server: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE` (optional `KE
 | `idmId` column | `persistUserInfoFromJwt` copies the `sub` into `idmId` (id has no `@`). Wrong semantically. | `idmId` stays the old IdM id; `cdiId` is set at bind. |
 | Names / email | Names from `given_name`/`family_name`. Email is not stored, not verified, no `/collect-email` flow. | Names supplied by the user; mail-verified `@fau.de`. |
 | `NEXT_PUBLIC_CDI_AUTH` | Must stay off. The `cdi` / `unverifiedUsers` code paths are untested. | On at the switch. |
-| Fake users | Do not work (fake-login sets the legacy cookie, which nothing reads). | Fake-login must work with a `fakeId` token (or a Keycloak replacement). |
+| Fake users | Local dev only (fake `/oauth2/start`, ids `fake_xxx`). Not available on staging/prod. | Fake-login with a `fakeId` token from LMS. |
 | Email + password users | Do not work (login form, signup, reset password). | Unaffected by re-key; need a Keycloak local-account or kept path. |
 | LMP / learner model | Broken. LMP no longer gets the old `access_token` cookie. `lmp-redirect`, `gpt-redirect`, `get-cards-with-smileys` and `spec` `getUserInfo()` return defaults or fail. LMP must accept the Keycloak token (`aud` `learner-model`). | LMP verifies Keycloak tokens. |
 | Authorisation by `azp` | Not done. Any valid token for the audience is treated as a learner. Service-account tokens (doc 5.5) are not distinguished. | Authorise by `azp` / role. |

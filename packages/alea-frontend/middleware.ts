@@ -29,6 +29,16 @@ const INSTITUTION_SET = new Set(Object.keys(UniversityDetail).map((c) => c.toLow
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
 
+  // Local development only: emulate traefik ForwardAuth. Put the fake oauth2 session token into
+  // X-Auth-Request-Access-Token (and drop any client-supplied value), exactly like traefik does.
+  if (pathname.startsWith('/api/') && process.env.NEXT_PUBLIC_SITE_VERSION === 'development') {
+    const headers = new Headers(req.headers);
+    headers.delete('x-auth-request-access-token');
+    const local = req.cookies.get('_oauth2_local')?.value;
+    if (local) headers.set('x-auth-request-access-token', local);
+    return NextResponse.next({ request: { headers } });
+  }
+
   // Skip API and static
   if (
     pathname.startsWith('/api/') ||

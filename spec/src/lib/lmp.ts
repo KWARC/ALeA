@@ -274,18 +274,21 @@ const FAKE_USER_DEFAULT_COMPETENCIES: { [id: string]: string[] } = {
   anushka: ['http://mathhub.info/smglom/mv/mod?structure?mathematical-structure'],
 };
 
-export async function logout() {
-  // Keycloak/oauth2-proxy session is cleared by oauth2-proxy; the SSO session at keycloak survives.
+function signOut(rd: string) {
   document.cookie = 'is_logged_in=; Path=/; SameSite=Lax; Max-Age=0';
-  window.location.replace(`/oauth2/sign_out?rd=${encodeURIComponent('/')}`);
+  // oauth2-proxy clears its session; the keycloak SSO session survives.
+  window.location.replace(`/oauth2/sign_out?rd=${encodeURIComponent(rd)}`);
+}
+
+export async function logout() {
+  signOut('/');
 }
 
 export async function logoutAndGetToLoginPage() {
-  document.cookie = 'is_logged_in=; Path=/; SameSite=Lax; Max-Age=0';
-  const loginUrl = `/login?target=${encodeURIComponent(window.location.href)}`;
-  window.location.replace(`/oauth2/sign_out?rd=${encodeURIComponent(loginUrl)}`);
+  signOut(`/login?target=${encodeURIComponent(window.location.href)}`);
 }
 
+/** oauth2-proxy -> keycloak. Locally the same URLs are served by pages/api/public/oauth2/*. */
 export function loginUsingRedirect(returnBackUrl?: string) {
   if (!returnBackUrl) returnBackUrl = window.location.href;
   window.location.replace(`/oauth2/start?rd=${encodeURIComponent(returnBackUrl)}`);
@@ -301,9 +304,16 @@ export function fakeLoginUsingRedirect(
     return;
   }
   if (!name && !persona) {
-    axios.get(`/api-public/fake-login/${encodeURIComponent(fakeIdSuffix)}`).then(() => {
-      window.location.replace(returnBackUrl || '/');
+    // Local development only: the fake /oauth2/start (pages/api/public/oauth2/start.ts) mints the session.
+    // On staging/prod traefik serves /oauth2/start, ignores these params and starts the real login.
+    const q = new URLSearchParams({
+      rd: returnBackUrl || '/',
+      sub: `fake_${fakeIdSuffix}`,
+      given_name: 'Fake',
+      family_name: fakeIdSuffix,
+      email: `fake_${fakeIdSuffix}@fake.invalid`,
     });
+    window.location.replace(`/oauth2/start?${q.toString()}`);
     return;
   }
   if (!returnBackUrl) returnBackUrl = window.location.href;

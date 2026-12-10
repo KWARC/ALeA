@@ -76,8 +76,10 @@ Keycloak test branch (see [keycloak-test-limitations.md](keycloak-test-limitatio
   `/api/get-user-information`, `/api/update-user-info-from-token`). Anonymous callers get a 401
   (oauth2-proxy `--api-route=^/api/`), and the frontend swallows it.
 - `is-logged-in` is **deleted**. The frontend asks `GET /oauth2/userinfo` (200 = logged in, 401 = not).
-- `login`, `fake-login`, `cross-domain-auth/*` stay under `api/public/` but are dead in the Keycloak
-  flow (login is `/oauth2/start?rd=...`).
+- `login`, `cross-domain-auth/*` stay under `api/public/` but are dead in the Keycloak flow (login is
+  `/oauth2/start?rd=...`). `fake-login` is the old LMP-based route and is dead. Locally, a fake oauth2-proxy lives under
+  `pages/api/public/oauth2/*` (served at `/oauth2/*` via rewrite, 404 unless NEXT_PUBLIC_SITE_VERSION=development); see
+  `keycloak-test-limitations.md`.
 - The "mixed" public routes (`get-comments`, `get-comments-for-thread`, `get-course-instance-threads`,
   `course-metadata/get-course-info-metadata`) cannot see the user any more, so they always return the
   anonymous payload.

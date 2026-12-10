@@ -1,7 +1,7 @@
 import { Comment, NotificationType, PointsGrant, UserInfo } from '@alea/spec';
 import { isCdiAuthEnabled, isFauDeEmail, isFauId, isFakeXxxId } from '@alea/utils';
 import { randomUUID } from 'node:crypto';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { commentsDb } from './prisma-comments';
 
@@ -137,6 +137,19 @@ function getAccessTokenFromRequest(req: NextApiRequest): string | undefined {
  * Verifies the Keycloak access token (X-Auth-Request-Access-Token or Bearer) and returns the user.
  * userId is the `sub` claim (test setup; see keycloak-test-limitations.md).
  */
+function claimsToUserInfo(payload: JWTPayload): UserInfo | undefined {
+  if (!payload.sub) return undefined;
+  const givenName = String(payload['given_name'] ?? '');
+  const sn = String(payload['family_name'] ?? '');
+  return {
+    userId: payload.sub,
+    givenName,
+    sn,
+    fullName: String(payload['name'] || `${givenName} ${sn}`.trim()),
+    issued: payload.iat ?? 0,
+  };
+}
+
 export async function getJwtUserInfo(req: NextApiRequest): Promise<UserInfo | undefined> {
   const token = getAccessTokenFromRequest(req);
   if (!token) return undefined;
@@ -154,16 +167,7 @@ export async function getJwtUserInfo(req: NextApiRequest): Promise<UserInfo | un
       algorithms: ['RS256'],
       clockTolerance: 60,
     });
-    if (!payload.sub) return undefined;
-    const givenName = String(payload['given_name'] ?? '');
-    const sn = String(payload['family_name'] ?? '');
-    return {
-      userId: payload.sub,
-      givenName,
-      sn,
-      fullName: String(payload['name'] ?? `${givenName} ${sn}`.trim()),
-      issued: payload.iat ?? 0,
-    };
+    return claimsToUserInfo(payload);
   } catch (err) {
     console.error('JWT verification failed:', (err as Error)?.message);
     return undefined;
