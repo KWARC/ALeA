@@ -31,4 +31,6 @@ CRON_TZ=Asia/Kolkata
 0 8 * * * cd /path/to/ALeA && SCRIPT_NAME=syncQuizResultsToLmp node dist/packages/nodejs-scripts/main.js
 ```
 
-Set `waitfordays` in the scheduler environment or script configuration. A tracker marks an event `completed` on HTTP `200`, which means queue acceptance for the current LMP event contract. If LMP accepts an event and the script misses the acknowledgement, a later run may submit it again.
+Set `waitfordays` in the scheduler environment or script configuration. Live delivery waits one second after each request and logs cumulative HTTP response counts about once a minute and at the end of each quiz. The `noResponse` count includes timeouts and other request errors. A tracker marks an event `completed` on HTTP `200`, which means queue acceptance for the current LMP event contract. If LMP accepts an event and the script misses the acknowledgement, a later run may submit it again.
+
+The `latencyMs` field reports the median and p95 time to receive HTTP `200` response headers since the previous log entry. It also shows the number of successful samples. A window with zero successful responses reports `latencyMs: null`.

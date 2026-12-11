@@ -18,8 +18,9 @@ const DRY_RUN = true;
 
 const LOCK = 'syncQuizResultsToLmp';
 const DAY_MS = 24 * 60 * 60 * 1000;
-const REQUEST_INTERVAL_MS = 200;
+const REQUEST_INTERVAL_MS = 1_000;
 const REQUEST_TIMEOUT_MS = 15_000;
+const RESPONSE_LOG_INTERVAL_MS = 60_000;
 
 let syncInProgress = false;
 
@@ -305,6 +306,26 @@ async function deliverQuiz(params: {
 }) {
   const { tracker, files, query, delivery, signal, delayMs, releaseFrom } = params;
   const title = formatQuizTitle(tracker.title);
+  const responses: Record<string, number> = {};
+  const latencies: number[] = [];
+  let nextResponseLog = Date.now() + RESPONSE_LOG_INTERVAL_MS;
+
+  function responseStats() {
+    const samples = latencies.length;
+    if (samples === 0) return { responses, latencyMs: null };
+    latencies.sort((a, b) => a - b);
+    const lowerMiddle = latencies[Math.floor((samples - 1) / 2)];
+    const upperMiddle = latencies[Math.floor(samples / 2)];
+    return {
+      responses,
+      latencyMs: {
+        samples,
+        median: Math.round((lowerMiddle + upperMiddle) / 2),
+        p95: Math.round(latencies[Math.ceil(samples * 0.95) - 1]),
+      },
+    };
+  }
+
   for (const [userId, events] of Object.entries(tracker.eventStatus)) {
     signal.throwIfAborted();
     const quiz = getQuiz(tracker.quizId);
@@ -339,6 +360,7 @@ async function deliverQuiz(params: {
       }
       let statusCode: number | undefined;
       try {
+        const startedAt = performance.now();
         const response = await fetch(delivery.endpoint, {
           method: 'POST',
           headers: {
@@ -350,11 +372,20 @@ async function deliverQuiz(params: {
           signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
         });
         statusCode = response.status;
+        if (statusCode === 200) latencies.push(performance.now() - startedAt);
         await response.body?.cancel().catch(() => undefined);
       } catch {
         signal.throwIfAborted();
       }
       signal.throwIfAborted();
+      const responseKey = statusCode ?? 'noResponse';
+      responses[responseKey] = (responses[responseKey] ?? 0) + 1;
+      const now = Date.now();
+      if (now >= nextResponseLog) {
+        console.log(JSON.stringify({ quizId: quiz.id, ...responseStats() }));
+        latencies.length = 0;
+        nextResponseLog = now + RESPONSE_LOG_INTERVAL_MS;
+      }
       if (statusCode !== 200) {
         const outcome = statusCode ? `HTTP ${statusCode}` : 'delivery outcome unknown';
         console.log(`[${quiz.id}] Grade ${grade.gradingId}: ${outcome}`);
@@ -380,6 +411,7 @@ async function deliverQuiz(params: {
       status: updated.status,
       expectedEvents: updated.expectedEvents,
       ...countEventStatuses(updated.eventStatus),
+      ...responseStats(),
     })
   );
 }
