@@ -87,7 +87,7 @@ export function ReportProblemPopover(props: Props) {
             sx={{
               position: 'absolute',
               left: `${clientRect.left + clientRect.width / 2 - 45}px`,
-              top: `${clientRect.top - 50}px`,
+              top: `${clientRect.bottom - 8}px`,
             }}
           >
             {validContextForComments && (
