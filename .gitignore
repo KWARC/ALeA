@@ -63,3 +63,4 @@ vitest.config.*.timestamp*
 packages/alea-frontend/next-env.d.ts
 
 student_data/
+/LMPquizInfo/
