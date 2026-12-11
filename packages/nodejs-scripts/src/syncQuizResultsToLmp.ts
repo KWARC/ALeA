@@ -43,26 +43,17 @@ function loadDotenv() {
 }
 
 function deliveryConfig(): Delivery {
-  const { LMP_QUIZ_EVENTS_URL: endpointUrl, LMP_QUIZ_AUTHORIZATION: authorization } = process.env;
-  if (!endpointUrl || !URL.canParse(endpointUrl)) {
-    throw new Error('Set LMP_QUIZ_EVENTS_URL to the LMP service ingestion URL');
+  const baseUrl = process.env.NEXT_PUBLIC_LMP_URL;
+  if (!baseUrl || !URL.canParse(baseUrl)) {
+    throw new Error('Set NEXT_PUBLIC_LMP_URL to the LMP base URL');
   }
-  const endpoint = new URL(endpointUrl);
-  if (
-    !['https:', 'http:'].includes(endpoint.protocol) ||
-    endpoint.username ||
-    endpoint.password ||
-    decodeURIComponent(endpoint.pathname)
-      .replace(/\/+/g, '/')
-      .replace(/\/$/, '')
-      .endsWith('/lmp/input/events')
-  ) {
-    throw new Error(
-      'LMP_QUIZ_EVENTS_URL must identify an LMP service route that accepts the target learner'
-    );
+  const base = new URL(baseUrl);
+  if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password) {
+    throw new Error('NEXT_PUBLIC_LMP_URL must be an HTTP(S) URL without credentials');
   }
+  const authorization = process.env.LMP_QUIZ_AUTHORIZATION?.trim();
   if (!authorization) throw new Error('Set LMP_QUIZ_AUTHORIZATION');
-  return { endpoint, authorization };
+  return { endpoint: new URL('/lmp/input/events', base), authorization };
 }
 
 function findManualRelease(quiz: QuizWithStatus): number | undefined {

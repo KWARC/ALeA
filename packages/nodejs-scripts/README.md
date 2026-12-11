@@ -21,8 +21,8 @@ The dry run shows whether saved sync progress would be created or reused. It cou
 
 ## Live configuration
 
-- Set `DRY_RUN` to `false` in `src/syncQuizResultsToLmp.ts` and rebuild the scripts to enable live delivery.
-- Set `LMP_QUIZ_EVENTS_URL` and `LMP_QUIZ_AUTHORIZATION` to the approved service endpoint and its full authorization header value. The endpoint must accept the payload's learner ID and return HTTP `200` for accepted events. The current student `/lmp/input/events` route takes the learner from the JWT.
+- The sync posts to `/lmp/input/events` on `NEXT_PUBLIC_LMP_URL`. Set `LMP_QUIZ_AUTHORIZATION` to the full header value, such as `JWT <token>`. Verify that LMP uses the learner named in each event with this credential.
+- Once learner attribution is verified, set `DRY_RUN` to `false` in `src/syncQuizResultsToLmp.ts` and rebuild the scripts to enable live delivery.
 - Set `LMP_QUIZ_RELEASE_FROM` to the earliest feedback release date or timestamp to include in the live rollout. Set `LMP_QUIZ_INFO_DIR` to a private, persistent directory. It defaults to `LMPquizInfo` in the workspace and stores one `<quizId>.json` per quiz.
 - Supply the usual `MYSQL_*` settings and the quiz directory through the launch environment or the local env files. Set the scheduler's timezone to `Asia/Kolkata` and run at 8 a.m. IST.
 
