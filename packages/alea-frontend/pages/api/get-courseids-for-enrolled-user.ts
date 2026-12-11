@@ -1,5 +1,5 @@
-import { getAllCoursesFromDb } from './get-all-courses';
-import { getCurrentTermForCourseId } from './get-current-term';
+import { getAllCoursesFromDb } from './public/get-all-courses';
+import { getCurrentTermForCourseId } from './public/get-current-term';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getCourseEnrollmentAcl } from '../../components/courseHelpers';
 import { isMemberOfAcl } from './acl-utils/acl-common-utils';

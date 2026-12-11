@@ -46,7 +46,7 @@ export async function deleteComment(commentId: number) {
 }
 
 export async function getComments(uris: string[]): Promise<Comment[]> {
-  const comments: Comment[] = await commentRequest(`/api/get-comments`, 'POST', { uris });
+  const comments: Comment[] = await commentRequest(`/api-public/get-comments`, 'POST', { uris });
   return comments;
 }
 
@@ -64,7 +64,7 @@ export async function getThreadsForCourseInstance(
 
 export async function getCommentsForThread(threadId: number): Promise<Comment[]> {
   const comments: Comment[] = await commentRequest(
-    `/api/get-comments-for-thread/${threadId}`,
+    `/api-public/get-comments-for-thread/${threadId}`,
     'GET'
   );
   return comments;
@@ -106,7 +106,7 @@ export async function getCourseInstanceThreads(
   courseTerm: string,
   institutionId: string
 ): Promise<Comment[]> {
-  const comments: Comment[] = await commentRequest(`/api/get-course-instance-threads`, 'POST', {
+  const comments: Comment[] = await commentRequest(`/api-public/get-course-instance-threads`, 'POST', {
     courseId,
     courseTerm,
     institutionId,
@@ -115,7 +115,7 @@ export async function getCourseInstanceThreads(
 }
 
 export async function getLatestUpdatedSections() {
-  return await commentRequest('/api/get-latest-updated-sections', 'GET');
+  return await commentRequest('/api-public/get-latest-updated-sections', 'GET');
 }
 
 export async function getMyNotesSections() {
@@ -139,7 +139,7 @@ export function invalidateUserInformationCache() {
 export async function getUserInformation(force = false) {
   if (force) cachedUserInformation = undefined;
   if (!cachedUserInformation) {
-    const url = '/api/get-user-information';
+    const url = '/api-public/get-user-information';
     const resp = await axios.get(url);
     cachedUserInformation = resp.data;
   }
@@ -200,11 +200,11 @@ export async function updateSectionReviewStatus(showSectionReview: boolean) {
 }
 
 export async function signUpUser(userDetail: UserSignUpDetail) {
-  return await axios.post('/api/signup', { userDetail });
+  return await axios.post('/api-public/signup', { userDetail });
 }
 
 export async function logInUser(userId: string, password: string) {
-  const response = await axios.post('/api/login', { userId, password });
+  const response = await axios.post('/api-public/login', { userId, password });
   return response.data;
 }
 
@@ -218,11 +218,11 @@ export async function setIdmEmail(
 
 export async function verifyEmail(email: string, verificationToken: string) {
   invalidateUserInformationCache();
-  return await axios.post('/api/verify-email', { email, verificationToken });
+  return await axios.post('/api-public/verify-email', { email, verificationToken });
 }
 
 export async function sendForgotEmail(email: string) {
-  return await axios.post('/api/send-forgot-email', { email });
+  return await axios.post('/api-public/send-forgot-email', { email });
 }
 
 export async function resetPassword(
@@ -230,7 +230,7 @@ export async function resetPassword(
   newPassword: string,
   resetPasswordToken: string
 ) {
-  return await axios.post('/api/reset-password', {
+  return await axios.post('/api-public/reset-password', {
     email,
     newPassword,
     resetPasswordToken,
@@ -238,7 +238,7 @@ export async function resetPassword(
 }
 
 export async function sendVerificationEmail(userId: string, verificationToken: string) {
-  return await axios.post('/api/send-verification-email', {
+  return await axios.post('/api-public/send-verification-email', {
     userId,
     verificationToken,
   });
@@ -263,7 +263,7 @@ export async function createBlogPost(
 }
 
 export async function getPostSnippets(): Promise<PostSnippet[]> {
-  return (await axios.get('/api/blog/get-post-snippets')).data;
+  return (await axios.get('/api-public/blog/get-post-snippets')).data;
 }
 
 export async function getPostById(
@@ -273,8 +273,8 @@ export async function getPostById(
   host?: string
 ): Promise<PublicBlogPost> {
   const apiUrl = forSSR
-    ? `${protocol}://${host}/api/blog/get-post-by-id`
-    : '/api/blog/get-post-by-id';
+    ? `${protocol}://${host}/api-public/blog/get-post-by-id`
+    : '/api-public/blog/get-post-by-id';
 
   return (await axios.get(apiUrl, { params: { postId } })).data;
 }
@@ -310,7 +310,7 @@ export async function uploadCdnImage(imageBase64: string): Promise<object> {
 }
 
 export async function getCdnImages(): Promise<CdnImageMetadata[]> {
-  const res = (await axios.get('/api/blog/get-cdn-images')).data;
+  const res = (await axios.get('/api-public/blog/get-cdn-images')).data;
   const values: CdnImageMetadata[] = res.map((val: any) => {
     return JSON.parse(val.metadata);
   });
@@ -323,7 +323,7 @@ export async function generateApfelToken(userId: string, time: number) {
 }
 
 export async function updateUserInfoFromToken() {
-  const response = await axios.post('/api/update-user-info-from-token', {});
+  const response = await axios.post('/api-public/update-user-info-from-token', {});
   return response.data;
 }
 
@@ -344,7 +344,7 @@ export async function getStudentsEnrolledInCourse(courseId: string, instanceId: 
 }
 
 export async function getStudentCountInCourse(courseId: string, instanceId: string) {
-  const response = await axios.get('/api/get-student-count-in-course', {
+  const response = await axios.get('/api-public/get-student-count-in-course', {
     params: {
       courseId,
       instanceId,
@@ -361,7 +361,7 @@ export async function getCourseIdsForEnrolledUser(instanceId?: string) {
 }
 
 export async function getAllCourses(universityId?: string) {
-  const response = await axios.get('/api/get-all-courses', {
+  const response = await axios.get('/api-public/get-all-courses', {
     params: {
       ...(universityId ? { universityId } : {}),
     },
@@ -372,7 +372,7 @@ export async function getAllCourses(universityId?: string) {
 export async function getCurrentTerm(courseId?: string): Promise<string | Record<string, string>> {
   const response = await axios.get<
     Record<string, string> | { courseId: string; currentTerm: string }
-  >('/api/get-current-term', {
+  >('/api-public/get-current-term', {
     params: courseId ? { courseId } : {},
   });
   if (courseId) {

@@ -59,9 +59,6 @@ const ExperimentsHome: NextPage = () => {
               <InternalButtonLink href="/exp/mathhub-query">
                 MathHub Query Interface
               </InternalButtonLink>
-              <InternalButtonLink href="/positiondata">
-                Concept Position Tracking
-              </InternalButtonLink>
               <InternalButtonLink href="/job-portal">Job Portal</InternalButtonLink>
               <br />
             </Box>

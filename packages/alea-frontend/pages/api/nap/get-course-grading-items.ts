@@ -1,6 +1,6 @@
 import { GetCourseGradingItemsResponse } from '@alea/spec';
 import { Action, ResourceName } from '@alea/utils';
-import { getCurrentTermForCourseId } from '../get-current-term';
+import { getCurrentTermForCourseId } from '../public/get-current-term';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { isUserIdAuthorizedForAny } from '../access-control/resource-utils';
 import { checkIfGetOrSetError, getUserIdOrSetError } from '../comment-utils';

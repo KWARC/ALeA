@@ -216,7 +216,7 @@ export function RecordedSyllabus({
 
   useEffect(() => {
     if (!courseId || loadingTermByCourseId || !isCurrentInstance) return;
-    axios.get(`/api/get-section-info/${courseId}`).then((resp) => {
+    axios.get(`/api-public/get-section-info/${courseId}`).then((resp) => {
       setLectureDescs(getLectureDescs(resp.data));
 
       const clipIds = {};
@@ -227,7 +227,7 @@ export function RecordedSyllabus({
 
   useEffect(() => {
     if (!courseId) return;
-    axios.get(`/api/get-historical-syllabus/${courseId}`).then((resp) => {
+    axios.get(`/api-public/get-historical-syllabus/${courseId}`).then((resp) => {
       setHistoricalSyllabus(resp.data);
     });
   }, [courseId]);

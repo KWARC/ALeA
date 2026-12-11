@@ -11,7 +11,7 @@ import {
 } from '../comment-utils';
 import { getUserIdIfAuthorizedOrSetError } from '../access-control/resource-utils';
 import { Action, MIME_MAP, ResourceName } from '@alea/utils';
-import { getCurrentTermForCourseId } from '../get-current-term';
+import { getCurrentTermForCourseId } from '../public/get-current-term';
 
 const BASE_PATH = path.resolve(process.env.MATERIALS_DIR || path.join(process.cwd(), 'materials'));
 const TEMP_PATH = path.resolve(process.env.TEMP_DIR || path.join(process.cwd(), 'materials_temp'));

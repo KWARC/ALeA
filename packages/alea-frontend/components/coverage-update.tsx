@@ -15,7 +15,7 @@ import { getCoverageTimeline, updateCoverageTimeline } from '@alea/spec';
 import { convertHtmlStringToPlain, CoverageTimeline, LectureEntry } from '@alea/utils';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { SecInfo } from '../types';
+import { SecInfo } from '../types/index';
 import { CoverageUpdater } from './CoverageUpdater';
 import { contentToc } from '@flexiformal/ftml-backend';
 import { ContentDashboard} from '@alea/stex-react-renderer';

@@ -1,11 +1,11 @@
 import { MathJaxContext } from '@alea/mathjax';
-import { PositionProvider, ServerLinksContext, FTMLReadyContext } from '@alea/stex-react-renderer';
+import { ServerLinksContext, FTMLReadyContext } from '@alea/stex-react-renderer';
 import { initialize } from '@flexiformal/ftml-react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { createInstance, MatomoProvider } from '@jonkoops/matomo-tracker-react';
 import { CssBaseline, ThemeProvider } from '@mui/material';
-import { getTheme } from '../theme';
+import { getTheme } from '../theme/index';
 import { AppProps } from 'next/app';
 import {
   UserContextProvider,
@@ -127,7 +127,7 @@ function CustomApp({ Component, pageProps }: AppProps) {
     const currentBuildId = process.env.NEXT_PUBLIC_BUILD_ID;
     const pollBuildId = setInterval(async () => {
       try {
-        const res = await fetch('/api/build-id');
+        const res = await fetch('/api-public/build-id');
         const { buildId: latestBuildId } = await res.json();
 
         if (currentBuildId && latestBuildId !== currentBuildId) {
@@ -154,7 +154,6 @@ function CustomApp({ Component, pageProps }: AppProps) {
               <CssBaseline/>
               <MathJaxContext>
                 <FTMLReadyContext.Provider value={readyToRender}>
-                  <PositionProvider>
                     <UserContextProvider>
                       <IsLoggedInProvider>
                         <EmailCollectGuard>
@@ -175,7 +174,6 @@ function CustomApp({ Component, pageProps }: AppProps) {
                         </EmailCollectGuard>
                       </IsLoggedInProvider>
                     </UserContextProvider>
-                  </PositionProvider>
                 </FTMLReadyContext.Provider>
               </MathJaxContext>
             </ThemeProvider>

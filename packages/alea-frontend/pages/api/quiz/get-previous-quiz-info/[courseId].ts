@@ -7,7 +7,7 @@ import {
 } from '@alea/spec';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getUserIdOrSetError } from '../../comment-utils';
-import { getCurrentTermForCourseId } from '../../get-current-term';
+import { getCurrentTermForCourseId } from '../../public/get-current-term';
 import { queryGradingDbAndEndSet500OnError } from '../../grading-db-utils';
 import { getAllQuizzes } from '../quiz-utils';
 

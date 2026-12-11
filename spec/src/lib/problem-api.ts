@@ -30,7 +30,7 @@ export async function getProblemsPerSection(
   courseId: string,
   languages?: string
 ) {
-  const resp = await axios.get(`/api/get-problems-per-section`, {
+  const resp = await axios.get(`/api-public/get-problems-per-section`, {
     params: {
       sectionUri,
       ...(courseId ? { courseId } : {}),
@@ -41,7 +41,7 @@ export async function getProblemsPerSection(
 }
 
 export async function getCourseProblemCounts(courseId: string) {
-  const resp = await axios.get(`/api/get-course-problem-counts`, {
+  const resp = await axios.get(`/api-public/get-course-problem-counts`, {
     params: { courseId },
   });
   return resp.data as CourseProblemCounts;

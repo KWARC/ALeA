@@ -30,7 +30,7 @@ import {
   Typography,
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
-import { ArchiveMap } from '.';
+import { ArchiveMap } from './index';
 import styles from '../../styles/lo-explorer.module.scss';
 import { getUrlInfo } from '../LoListDisplay';
 import { CourseConceptsDialog } from './CourseConceptDialog';

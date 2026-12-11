@@ -6,7 +6,7 @@ import {
   executeAndEndSet500OnError,
   getUserIdOrSetError,
 } from '../comment-utils';
-import { getCurrentTermForCourseId } from '../get-current-term';
+import { getCurrentTermForCourseId } from '../public/get-current-term';
 import { isMemberOfAcl } from '../acl-utils/acl-common-utils';
 import { getCourseEnrollmentAcl } from '../../../components/courseHelpers';
 

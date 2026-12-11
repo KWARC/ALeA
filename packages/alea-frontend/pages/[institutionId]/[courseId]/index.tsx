@@ -7,8 +7,8 @@ import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { getLocaleObject } from '../../../lang/utils';
 import { UNIVERSITY_TERMS } from '@alea/utils';
-import { getAllCoursesFromDb } from '../../api/get-all-courses';
-import { getCourseInfoMetadataFromDb } from '../../api/course-metadata/get-course-info-metadata';
+import { getAllCoursesFromDb } from '../../api/public/get-all-courses';
+import { getCourseInfoMetadataFromDb } from '../../api/public/course-metadata/get-course-info-metadata';
 
 function sortSemesters(instances: any[]) {
   return [...instances].sort((a, b) => b.semester.localeCompare(a.semester));

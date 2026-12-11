@@ -3,7 +3,7 @@ import fs from 'fs';
 import { executeDontEndSet500OnError, executeAndEndSet500OnError } from '../comment-utils';
 import { Holiday, LectureSchedule } from '@alea/spec';
 import { toWeekdayIndex } from '@alea/utils';
-import { ensureInstanceSyllabusDir, getInstanceSyllabusFilePath } from '../get-coverage-timeline';
+import { ensureInstanceSyllabusDir, getInstanceSyllabusFilePath } from '../public/get-coverage-timeline';
 
 function parseDate(dateInput: string | Date): Date {
   if (dateInput instanceof Date) {

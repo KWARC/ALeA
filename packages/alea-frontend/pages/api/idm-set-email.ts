@@ -11,7 +11,7 @@ import {
   setUserInfoEmailOrSetError,
   userHasIdmAccount,
 } from './comment-utils';
-import { sendVerificationEmail } from './signup';
+import { sendVerificationEmail } from './public/signup';
 
 async function sendMailOr500(
   req: NextApiRequest,

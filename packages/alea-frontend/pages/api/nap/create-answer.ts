@@ -1,5 +1,5 @@
 import { CreateAnswerRequest, getHomeworkPhase } from '@alea/spec';
-import { getCurrentTermForCourseId } from '../get-current-term';
+import { getCurrentTermForCourseId } from '../public/get-current-term';
 import { NextApiRequest, NextApiResponse } from 'next';
 import {
   checkIfPostOrSetError,

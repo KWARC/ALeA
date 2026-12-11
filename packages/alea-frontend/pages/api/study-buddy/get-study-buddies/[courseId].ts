@@ -4,7 +4,7 @@ import {
   executeAndEndSet500OnError,
   getUserIdOrSetError,
 } from '../../comment-utils';
-import { getCurrentTermForCourseId } from '../../get-current-term';
+import { getCurrentTermForCourseId } from '../../public/get-current-term';
 
 const SENT_STATUS = 'sent';
 const RECEIVED_STATUS = 'received';
