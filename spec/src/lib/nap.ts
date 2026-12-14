@@ -29,6 +29,7 @@ export interface CreateAnswerRequest {
   courseId: string;
   institutionId: string;
   homeworkId?: number;
+  flamsHomeworkNumber?: number;
 }
 
 export interface UpdateAnswerRequest {
@@ -104,6 +105,7 @@ export interface ReviewRequest {
 
 export interface GradingItem {
   homeworkId?: number;
+  flamsHomeworkNumber?: number;
   questionId: string;
   studentId: string;
   updatedAt: string;

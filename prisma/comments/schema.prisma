@@ -39,8 +39,9 @@ model Answer {
   courseId       String?   @db.VarChar(255)
   courseInstance String?   @db.VarChar(255)
   institutionId  String?   @default("FAU") @db.VarChar(255)
-  homeworkId     Int?
-  createdAt      DateTime? @default(now()) @db.Timestamp(0)
+  homeworkId          Int?
+  flamsHomeworkNumber Int?
+  createdAt           DateTime? @default(now()) @db.Timestamp(0)
   updatedAt      DateTime? @default(now()) @db.Timestamp(0)
   Grading        Grading[]
 }

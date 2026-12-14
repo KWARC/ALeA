@@ -39,6 +39,7 @@ import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import QuestionAnswerIcon from '@mui/icons-material/QuestionAnswer';
 import QuizIcon from '@mui/icons-material/Quiz';
 import SchoolIcon from '@mui/icons-material/School';
+import RateReviewIcon from '@mui/icons-material/RateReview';
 import SearchIcon from '@mui/icons-material/Search';
 import SlideshowIcon from '@mui/icons-material/Slideshow';
 import StorageIcon from '@mui/icons-material/Storage';
@@ -822,6 +823,7 @@ const CourseHomePage: NextPage = () => {
   const homeworkLink = pathToHomework(institutionId, courseId, instanceId);
   const studyBuddyLink = pathToStudyBuddy(institutionId, courseId, instanceId);
   const practiceProblemsLink = pathToPracticeProblems(institutionId, courseId, instanceId);
+  const peerGradingLink = `/peer-grading/${courseId}`;
   const instructorDashLink = pathToInstructorDash(institutionId, courseId, instanceId);
   const cheatSheetsLink = pathToCheatSheet(institutionId, courseId, instanceId);
 
@@ -831,6 +833,7 @@ const CourseHomePage: NextPage = () => {
     courseHome: tCourseHome,
     quiz: q,
     studentWelcomeScreen: tCheatsheet,
+    peerGrading: tPeerGrading,
   } = getLocaleObject(router);
   const t = home.courseThumb;
 
@@ -964,6 +967,10 @@ const CourseHomePage: NextPage = () => {
           <CourseComponentLink href={practiceProblemsLink}>
             {<p>{t.practiceProblems}</p>}&nbsp;
             <Image src="/practice_problems.svg" width={35} height={35} alt="" />
+          </CourseComponentLink>
+          <CourseComponentLink href={peerGradingLink}>
+            {tPeerGrading.peerGrading}&nbsp;
+            <RateReviewIcon fontSize="large" />
           </CourseComponentLink>
           {cheatsheetConfig?.hasCheatsheet &&
             (enrolled ? (

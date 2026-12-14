@@ -258,6 +258,7 @@ export function QuizDisplay({
   existingResponses,
   isFrozen,
   homeworkId,
+  flamsHomeworkNumber,
   isExamProblem = false,
   initialProblemIdx = 0,
   frozenProblems,
@@ -276,6 +277,7 @@ export function QuizDisplay({
     result: { [problemId: string]: number | undefined }
   ) => void;
   homeworkId?: number;
+  flamsHomeworkNumber?: number;
   isExamProblem?: boolean;
   initialProblemIdx?: number;
   frozenProblems?: Record<string, boolean>;
@@ -489,6 +491,7 @@ export function QuizDisplay({
             uri={currentProblemId}
             r={response}
             problem={problem}
+            flamsHomeworkNumber={flamsHomeworkNumber}
             isFrozen={isFrozen || !!frozenProblems?.[currentProblemId]}
             onResponseUpdate={(response) => {
               if (isEmptyResponse(response)) return;

@@ -83,6 +83,11 @@ const getTermNumberSortValue = (item: ExamInfo): number => {
   return termValue * 100 + itemNumber;
 };
 
+function parseFlamsHomeworkNumber(number?: string): number | undefined {
+  const parsed = Number(number?.match(/\d+/)?.[0] ?? 0);
+  return parsed > 0 ? parsed : undefined;
+}
+
 function formatHomeworkLabel(homework: HomeworkInfo) {
   const homeworkNumber = homework.number ? `Homework ${homework.number}` : 'Homework';
   const formattedTerm = homework.term?.replace(/([A-Z]+)(\d{2})(\d{2})/, '$1 $2/$3');
@@ -312,9 +317,15 @@ const ProblemList: FC<ProblemListProps> = ({ courseSections, courseId }) => {
             value={selectedHomework}
             onChange={(homeworkUri) => {
               setSelectedHomework(homeworkUri);
+              const homework = homeworks.find((h) => h.uri === homeworkUri);
+              const flamsHomeworkNumber = parseFlamsHomeworkNumber(homework?.number);
               router.push({
                 pathname: '/homework-problems',
-                query: { homeworkUri, courseId },
+                query: {
+                  homeworkUri,
+                  courseId,
+                  ...(flamsHomeworkNumber != null ? { flamsHomeworkNumber } : {}),
+                },
               });
             }}
           />

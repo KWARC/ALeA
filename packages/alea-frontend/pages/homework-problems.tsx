@@ -65,6 +65,12 @@ const HomeworkProblemsPage = () => {
   const homeworkUri = router.query.homeworkUri as string | undefined;
   const courseId = router.query.courseId as string | undefined;
   const targetProblemId = router.query.problemId as string | undefined;
+  const flamsHomeworkNumber = useMemo(() => {
+    const raw = router.query.flamsHomeworkNumber;
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+  }, [router.query.flamsHomeworkNumber]);
 
   const [problems, setProblems] = useState<Record<string, FTMLProblemWithSolution>>({});
   const [loading, setLoading] = useState(true);
@@ -163,6 +169,7 @@ const HomeworkProblemsPage = () => {
               isExamProblem={false}
               initialProblemIdx={initialIndex}
               revealSolutionOnSave={true}
+              flamsHomeworkNumber={flamsHomeworkNumber}
             />
           </AnswerContext.Provider>
         </GradingContext.Provider>
