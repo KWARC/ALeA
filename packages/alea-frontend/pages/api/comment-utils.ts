@@ -3,6 +3,7 @@ import { isCdiAuthEnabled, isFauDeEmail, isFauId, isFakeXxxId } from '@alea/util
 import { randomUUID } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { NextApiRequest, NextApiResponse } from 'next';
+import { logJwtConfigMissing, logJwtNoSub, logJwtVerifyFailure, logNoUserId } from './auth-debug'; // AUTH-DEBUG-LOG
 import { commentsDb } from './prisma-comments';
 
 function isReadOnlyQuery(query: string): boolean {
@@ -157,6 +158,7 @@ export async function getJwtUserInfo(req: NextApiRequest): Promise<UserInfo | un
   const audience = process.env.KEYCLOAK_AUDIENCE;
   if (!issuer || !audience) {
     console.error('KEYCLOAK_ISSUER / KEYCLOAK_AUDIENCE not configured');
+    logJwtConfigMissing(); // AUTH-DEBUG-LOG
     return undefined;
   }
   const jwksUrl = process.env.KEYCLOAK_JWKS_URL || `${issuer}/protocol/openid-connect/certs`;
@@ -167,9 +169,12 @@ export async function getJwtUserInfo(req: NextApiRequest): Promise<UserInfo | un
       algorithms: ['RS256'],
       clockTolerance: 60,
     });
-    return claimsToUserInfo(payload);
+    const info = claimsToUserInfo(payload);
+    if (!info) logJwtNoSub(token); // AUTH-DEBUG-LOG
+    return info;
   } catch (err) {
     console.error('JWT verification failed:', (err as Error)?.message);
+    logJwtVerifyFailure(req, token, err, { issuer, audience, jwksUrl }); // AUTH-DEBUG-LOG
     return undefined;
   }
 }
@@ -456,6 +461,7 @@ export async function persistUserInfoFromJwt(
 export async function getUserIdOrSetError(req, res) {
   const userId = await getUserId(req);
   if (!userId) {
+    logNoUserId(req, 'getUserIdOrSetError'); // AUTH-DEBUG-LOG
     const pending = isCdiAuthEnabled();
     res.status(403).send(
       pending

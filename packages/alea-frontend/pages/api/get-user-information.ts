@@ -9,6 +9,7 @@ import {
   upsertUnverifiedUserStub,
 } from './comment-utils';
 import { AuthProvider, UserInformation } from '@alea/spec';
+import { logNoUserId } from './auth-debug'; // AUTH-DEBUG-LOG
 import { isCdiAuthEnabled } from '@alea/utils';
 
 function getAuthProvider(saltedPassword: unknown) {
@@ -37,6 +38,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (isCdiAuthEnabled()) {
     const jwtInfo = await getJwtUserInfo(req);
     if (!jwtInfo?.authKind) {
+      logNoUserId(req, 'get-user-information (cdi)', { jwtInfoResolved: !!jwtInfo }); // AUTH-DEBUG-LOG
       return res.status(403).send({ message: 'Could not get userId' });
     }
     if (jwtInfo.authKind === 'cdi') {
@@ -84,6 +86,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const userId = await getUserId(req);
   if (!userId) {
+    logNoUserId(req, 'get-user-information'); // AUTH-DEBUG-LOG
     return res.status(403).send({ message: 'Could not get userId' });
   }
   const result = await executeAndEndSet500OnError(
