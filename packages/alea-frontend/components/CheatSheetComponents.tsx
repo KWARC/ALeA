@@ -32,6 +32,7 @@ import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import MergeTypeIcon from '@mui/icons-material/MergeType';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import { useMemo, useState } from 'react';
 import {
   getCheatSheetFile,
@@ -345,7 +346,6 @@ export function UserFilterBar({
   );
 }
 
-
 export function InlineStudentMergeButton({
   courseId,
   instanceId,
@@ -361,7 +361,6 @@ export function InlineStudentMergeButton({
   const [error, setError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-
 
   const buildUrl = () =>
     `/api/cheatsheet/merge-cheatsheet?courseId=${encodeURIComponent(
@@ -569,12 +568,7 @@ export function CheatsheetPrintPackCard({
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
             <Tooltip title="This file is too big. Contact Abhishek Chugh for the PDF.">
               <span>
-                <Button
-                  size="small"
-                  variant="contained"
-                  startIcon={<DownloadIcon />}
-                  disabled
-                >
+                <Button size="small" variant="contained" startIcon={<DownloadIcon />} disabled>
                   Combined PDF
                 </Button>
               </span>
@@ -582,7 +576,9 @@ export function CheatsheetPrintPackCard({
             <Button
               size="small"
               variant="outlined"
-              startIcon={downloading === 'roster' ? <CircularProgress size={14} /> : <DownloadIcon />}
+              startIcon={
+                downloading === 'roster' ? <CircularProgress size={14} /> : <DownloadIcon />
+              }
               disabled={Boolean(downloading)}
               onClick={() => download('roster')}
             >
@@ -659,11 +655,15 @@ export function CheatSheetWindowsTable({
   files,
   onPreview,
   onDelete,
+  onUpload,
+  isInstructor = false,
 }: {
   windows: UploadWindow[];
   files: CheatSheet[];
   onPreview: (file: CheatSheet) => void;
   onDelete: (file: CheatSheet) => void;
+  onUpload?: (weekId: string) => void;
+  isInstructor?: boolean;
 }) {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const fileMap = useMemo(() => {
@@ -800,6 +800,17 @@ export function CheatSheetWindowsTable({
                         </span>
                       </Tooltip>
                     </Box>
+                  ) : isClosed && isInstructor && onUpload ? (
+                    <Tooltip title="Upload for this week">
+                      <IconButton
+                        size="small"
+                        color="primary"
+                        onClick={() => onUpload(key)}
+                        aria-label={` cheatsheet for week ${key}`}
+                      >
+                        <CloudUploadIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
                   ) : (
                     <Typography variant="body2" color="text.secondary">
                       —

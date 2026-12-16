@@ -402,6 +402,7 @@ function CheatSheetsContent({
   const [downloadScope, setDownloadScope] = useState<'this-week' | 'semester'>('this-week');
   const [isDownloading, setIsGenerating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CheatSheet | null>(null);
+  const [manualUploadWeekId, setManualUploadWeekId] = useState<string | null>(null);
 
   const deleteMutation = useMutation({
     mutationFn: (file: CheatSheet) => deleteCheatSheet({ cheatsheetId: String(file.cheatsheetId) }),
@@ -414,6 +415,7 @@ function CheatSheetsContent({
     queryClient.invalidateQueries({
       queryKey: ['cheatsheets', courseId, instanceId],
     });
+    setManualUploadWeekId(null);
   }
 
   type CheatsheetScope = 'WEEK' | 'SEMESTER';
@@ -581,7 +583,7 @@ function CheatSheetsContent({
         />
       )}
 
-      {!isLoading && !isError && files.length > 0 && (
+      {!isLoading && !isError && (files.length > 0 || (isEmbedded && selectedUserId)) && (
         <Box sx={pageStyles.list}>
           {uploadWindowInfo?.allWindows && (
             <CheatSheetWindowsTable
@@ -589,6 +591,15 @@ function CheatSheetsContent({
               files={files}
               onPreview={onPreview}
               onDelete={setDeleteTarget}
+              isInstructor={isEmbedded}
+              onUpload={
+                isEmbedded && selectedUserId
+                  ? (weekId) => {
+                      setManualUploadWeekId(weekId);
+                      setUploadOpen(true);
+                    }
+                  : undefined
+              }
             />
           )}
         </Box>
@@ -605,13 +616,18 @@ function CheatSheetsContent({
 
       <UploadCheatSheet
         open={uploadOpen}
-        onClose={() => setUploadOpen(false)}
+        onClose={() => {
+          setUploadOpen(false);
+          setManualUploadWeekId(null);
+        }}
         onUploaded={handleUploaded}
         instanceId={instanceId}
         courseId={courseId}
         universityId={universityId}
         userId={userId}
         isInstructor={isEmbedded}
+        targetUserId={isEmbedded ? selectedUserId ?? undefined : undefined}
+        targetWeekId={manualUploadWeekId ?? undefined}
       />
     </Box>
   );
@@ -679,8 +695,14 @@ const CheatsheetsPage = ({
     queryFn: () => fetchCheatsheets(courseId, instanceId),
   });
   const uniqueUserIds = useMemo(
-    () => [...new Set(allFiles.map((f) => f.userId))].sort(),
-    [allFiles]
+    () =>
+      [
+        ...new Set([
+          ...allFiles.map((f) => f.userId),
+          ...(isEmbedded && Array.isArray(enrolledStudents) ? enrolledStudents : []),
+        ]),
+      ].sort(),
+    [allFiles, enrolledStudents, isEmbedded]
   );
   const visibleFiles = useMemo(() => {
     if (!isEmbedded) return allFiles.filter((f) => f.userId === userId);

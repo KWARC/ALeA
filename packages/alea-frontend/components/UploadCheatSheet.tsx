@@ -12,6 +12,8 @@ export interface UploadCheatSheetProps {
   universityId: string;
   userId: string;
   isInstructor?: boolean;
+  targetUserId?: string;
+  targetWeekId?: string;
 }
 
 export function UploadCheatSheet({
@@ -23,6 +25,8 @@ export function UploadCheatSheet({
   universityId,
   userId,
   isInstructor = false,
+  targetUserId,
+  targetWeekId,
 }: UploadCheatSheetProps) {
   return (
     <Dialog
@@ -51,6 +55,8 @@ export function UploadCheatSheet({
           universityId={universityId}
           userId={userId}
           isInstructor={isInstructor}
+          targetUserId={targetUserId}
+          targetWeekId={targetWeekId}
           onUploaded={onUploaded}
           onClose={onClose}
         />
