@@ -599,10 +599,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       variables: { courseId, instanceId },
     },
   ]);
-  if (manualCheatsheetId && !isInstructor) {
+
+  const courseMismatch = reqCourseId && reqCourseId !== courseId;
+  const instanceMismatch = reqInstanceId && reqInstanceId !== instanceId;
+
+  if (manualCheatsheetId && (courseMismatch || instanceMismatch)) {
     if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
-    return res.status(403).send('Only instructors can upload manually without QR verification.');
+    return res.status(400).send('Cheatsheet ID does not belong to this course or instance.');
   }
+
   if (
     manualCheatsheetId &&
     ((reqCourseId && reqCourseId !== courseId) || (reqInstanceId && reqInstanceId !== instanceId))
