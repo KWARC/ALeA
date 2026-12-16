@@ -74,6 +74,11 @@ async function parseUpload(req: NextApiRequest): Promise<{
   cheatsheetId?: string;
   courseId?: string;
   instanceId?: string;
+  targetUserId?: string;
+  targetWeekId?: string;
+  targetCourseId?: string;
+  targetInstanceId?: string;
+  targetUniversityId?: string;
 }> {
   const getField = (val: string | string[] | undefined): string | undefined => {
     const raw = Array.isArray(val) ? val[0] : val;
@@ -92,6 +97,11 @@ async function parseUpload(req: NextApiRequest): Promise<{
           cheatsheetId: getField(fields.cheatsheetId),
           courseId: getField(fields.courseId),
           instanceId: getField(fields.instanceId),
+          targetUserId: getField(fields.targetUserId),
+          targetWeekId: getField(fields.targetWeekId),
+          targetCourseId: getField(fields.targetCourseId),
+          targetInstanceId: getField(fields.targetInstanceId),
+          targetUniversityId: getField(fields.targetUniversityId),
         });
       }
     );
@@ -544,22 +554,50 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   let manualCheatsheetId: string | undefined;
   let reqCourseId: string | undefined;
   let reqInstanceId: string | undefined;
+  let targetUserId: string | undefined;
+  let targetWeekId: string | undefined;
+  let targetCourseId: string | undefined;
+  let targetInstanceId: string | undefined;
+  let targetUniversityId: string | undefined;
   try {
     ({
       file,
       cheatsheetId: manualCheatsheetId,
       courseId: reqCourseId,
       instanceId: reqInstanceId,
+      targetUserId,
+      targetWeekId,
+      targetCourseId,
+      targetInstanceId,
+      targetUniversityId,
     } = await parseUpload(req));
   } catch (err: unknown) {
     return res.status(400).send((err as Error)?.message ?? 'Failed to parse form.');
   }
   const buffer = fs.readFileSync(file.filepath);
 
+  const hasTargetFields = Boolean(
+    targetUserId && targetWeekId && targetCourseId && targetInstanceId && targetUniversityId
+  );
+
   let fields: ExtractedFields = {};
   let diagnostics = 'Manual cheatsheetId';
+  let cheatSheetData: any[] | undefined;
   if (manualCheatsheetId) {
     fields.cheatsheetId = manualCheatsheetId;
+  } else if (hasTargetFields) {
+    diagnostics = 'Instructor target upload';
+    cheatSheetData = await executeAndEndSet500OnError(
+      `SELECT * FROM CheatSheet WHERE userId = ? AND weekId = ? AND courseId = ? AND instanceId = ? AND universityId = ?`,
+      [targetUserId, targetWeekId, targetCourseId, targetInstanceId, targetUniversityId],
+      res
+    );
+    if (!cheatSheetData) return;
+    if (!cheatSheetData.length) {
+      if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
+      return res.status(404).send('Cheatsheet record not found for target student and week.');
+    }
+    fields.cheatsheetId = cheatSheetData[0].cheatsheetId;
   } else {
     try {
       ({ fields, diagnostics } = await extractFields(buffer, file.mimetype));
@@ -574,15 +612,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
     return res.status(422).send('Cheatsheet ID not found in QR code.');
   }
-  const cheatSheetData = await executeAndEndSet500OnError(
-    `SELECT * FROM CheatSheet WHERE cheatsheetId = ?`,
-    [cheatsheetId],
-    res
-  );
-  if (!cheatSheetData) return;
-  if (!cheatSheetData.length) {
-    if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
-    return res.status(404).send('Cheatsheet record not found for cheatsheetId.');
+  if (!cheatSheetData) {
+    cheatSheetData = await executeAndEndSet500OnError(
+      `SELECT * FROM CheatSheet WHERE cheatsheetId = ?`,
+      [cheatsheetId],
+      res
+    );
+    if (!cheatSheetData) return;
+    if (!cheatSheetData.length) {
+      if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
+      return res.status(404).send('Cheatsheet record not found for cheatsheetId.');
+    }
   }
   const existingRow = cheatSheetData[0];
 

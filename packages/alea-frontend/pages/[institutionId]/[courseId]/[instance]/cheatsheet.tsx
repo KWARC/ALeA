@@ -415,7 +415,6 @@ function CheatSheetsContent({
     queryClient.invalidateQueries({
       queryKey: ['cheatsheets', courseId, instanceId],
     });
-    setManualUploadWeekId(null);
   }
 
   type CheatsheetScope = 'WEEK' | 'SEMESTER';
