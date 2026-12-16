@@ -607,14 +607,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
     return res.status(400).send('Cheatsheet ID does not belong to this course or instance.');
   }
-
-  if (
-    manualCheatsheetId &&
-    ((reqCourseId && reqCourseId !== courseId) || (reqInstanceId && reqInstanceId !== instanceId))
-  ) {
-    if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
-    return res.status(400).send('Cheatsheet ID does not belong to this course or instance.');
-  }
   const isStudent = await isUserIdAuthorizedForAny(userId, [
     {
       name: ResourceName.COURSE_CHEATSHEET,
