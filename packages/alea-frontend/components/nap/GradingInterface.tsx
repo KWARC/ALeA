@@ -153,6 +153,10 @@ type SelectedGradingItem = {
 };
 type MultSelectField = (typeof MULTI_SELECT_FIELDS)[number];
 type SortField = (typeof ALL_SORT_FIELDS)[number];
+type ProblemKindFilter = {
+  showHomeworkOnly: boolean;
+  showPracticeOnly: boolean;
+};
 
 function getMappedProblem(
   questionMap: Record<string, FTMLProblemWithSolution>,
@@ -174,6 +178,23 @@ function getQuestionTitle(
 
 function stripHtmlForLabel(html: string) {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function lookupHomework(
+  homeworkById: Record<string, HomeworkInfo>,
+  homeworkId: number
+): HomeworkInfo | undefined {
+  return homeworkById[homeworkId] ?? homeworkById[String(homeworkId)];
+}
+
+function getHomeworkDisplayName(
+  homeworkId: number,
+  homeworkById: Record<string, HomeworkInfo>
+): string {
+  const hw = lookupHomework(homeworkById, homeworkId);
+  if (!hw?.title) return `Homework ${homeworkId}`;
+  const plain = stripHtmlForLabel(hw.title);
+  return plain || `Homework ${homeworkId}`;
 }
 
 /** Official course homework (`Answer.homeworkId`); FLAMS sheet numbers are practice. */
@@ -229,7 +250,8 @@ function buildProblemNumberMap(homeworks: HomeworkInfo[], gradingItems: GradingI
 function formatGradingItemLabel(
   item: GradingItem,
   problemNumberMap: Map<string, number>,
-  questionMap: Record<string, FTMLProblemWithSolution>
+  questionMap: Record<string, FTMLProblemWithSolution>,
+  homeworkById: Record<string, HomeworkInfo> = {}
 ) {
   const titlePlain = stripHtmlForLabel(getQuestionTitle(questionMap, item.questionId));
   if (!isOfficialHomeworkItem(item)) {
@@ -240,9 +262,59 @@ function formatGradingItemLabel(
     return `Practice · ${trimmed}`;
   }
   const hwNum = item.homeworkId ?? 0;
+  const hwLabel = getHomeworkDisplayName(hwNum, homeworkById);
   const problemNum = problemNumberMap.get(`${item.homeworkId}|${item.questionId}`);
-  if (problemNum != null) return `Homework ${hwNum} · Problem ${problemNum}`;
-  return `Homework ${hwNum} · ${titlePlain || 'Problem'}`;
+  if (problemNum != null) return `${hwLabel} · Problem ${problemNum}`;
+  return `${hwLabel} · ${titlePlain || 'Problem'}`;
+}
+
+function countProblemsByStudent(gradingItems: GradingItem[]) {
+  const counts = new Map<string, number>();
+  for (const item of gradingItems) {
+    counts.set(item.studentId, (counts.get(item.studentId) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function filterGradingItemsByProblemKind(items: GradingItem[], kind: ProblemKindFilter) {
+  return items.filter((item) => {
+    if (kind.showHomeworkOnly && !isOfficialHomeworkItem(item)) return false;
+    if (kind.showPracticeOnly && isOfficialHomeworkItem(item)) return false;
+    return true;
+  });
+}
+
+function studentDisplayName(studentId: string, studentDisplayNames: Record<string, string>) {
+  return studentDisplayNames[studentId]?.trim() || studentId;
+}
+
+function formatInstructorStudentLabel(
+  studentId: string,
+  studentDisplayNames: Record<string, string>,
+  problemsSolved: number
+) {
+  return `${studentDisplayName(studentId, studentDisplayNames)} (${problemsSolved})`;
+}
+
+function buildStudentFilterOptions(
+  gradingItems: GradingItem[],
+  kind: ProblemKindFilter,
+  studentDisplayNames: Record<string, string>
+) {
+  const itemsForKind = filterGradingItemsByProblemKind(gradingItems, kind);
+  const problemsByStudent = countProblemsByStudent(itemsForKind);
+  return [...new Set(itemsForKind.map((item) => item.studentId))].map((id) => ({
+    value: id,
+    title: formatInstructorStudentLabel(
+      id,
+      studentDisplayNames,
+      problemsByStudent.get(id) ?? 0
+    ),
+  }));
+}
+
+function studentIdsForProblemKind(gradingItems: GradingItem[], kind: ProblemKindFilter) {
+  return new Set(filterGradingItemsByProblemKind(gradingItems, kind).map((item) => item.studentId));
 }
 
 function isSameGradingItem(
@@ -261,19 +333,19 @@ function isSameGradingItem(
 function getSelectedGradingItems(
   items: GradingItem[],
   params: SortAndFilterParams,
-  homeworkMap: Record<string, HomeworkInfo>,
+  homeworkById: Record<string, HomeworkInfo>,
   questionMap: Record<string, FTMLProblemWithSolution>
 ) {
   function getValue(item: GradingItem, field: SortField) {
-    if (field === 'homeworkDate') return homeworkMap[item.homeworkId]?.givenTs;
+    if (field === 'homeworkDate') {
+      return lookupHomework(homeworkById, item.homeworkId ?? 0)?.givenTs;
+    }
     if (field === 'questionTitle') return getQuestionTitle(questionMap, item.questionId);
     if (field === 'studentId') return item.studentId;
     if (field === 'updatedAt') return item.updatedAt;
   }
-  return items
+  return filterGradingItemsByProblemKind(items, params)
     .filter((item) => {
-      if (params.showHomeworkOnly && !isOfficialHomeworkItem(item)) return false;
-      if (params.showPracticeOnly && isOfficialHomeworkItem(item)) return false;
       for (const field of MULTI_SELECT_FIELDS) {
         const selected = params.multiSelectField[field];
         if (selected.length === 0) continue;
@@ -372,6 +444,7 @@ function GradingItemOrganizer({
   gradingItems,
   questionMap,
   problemNumberMap,
+  homeworkById,
   studentDisplayNames,
   sortAndFilterParams,
   isPeerGrading,
@@ -380,6 +453,7 @@ function GradingItemOrganizer({
   gradingItems: GradingItem[];
   questionMap: Record<string, FTMLProblemWithSolution>;
   problemNumberMap: Map<string, number>;
+  homeworkById: Record<string, HomeworkInfo>;
   studentDisplayNames: Record<string, string>;
   sortAndFilterParams: SortAndFilterParams;
   isPeerGrading: boolean;
@@ -391,8 +465,10 @@ function GradingItemOrganizer({
       const n = item.homeworkId ?? 0;
       if (n > 0) nums.add(n);
     }
-    return [...nums].sort((a, b) => a - b).map((n) => ({ value: n, title: `Homework ${n}` }));
-  }, [gradingItems]);
+    return [...nums]
+      .sort((a, b) => a - b)
+      .map((n) => ({ value: n, title: getHomeworkDisplayName(n, homeworkById) }));
+  }, [gradingItems, homeworkById]);
   const allQuestions = useMemo(() => {
     const seen = new Map<string, GradingItem>();
     for (const item of gradingItems) {
@@ -400,16 +476,19 @@ function GradingItemOrganizer({
     }
     return [...seen.entries()].map(([questionId, item]) => ({
       value: questionId,
-      title: formatGradingItemLabel(item, problemNumberMap, questionMap),
+      title: formatGradingItemLabel(item, problemNumberMap, questionMap, homeworkById),
     }));
-  }, [gradingItems, questionMap, problemNumberMap]);
-  const allStudentIds = useMemo(() => {
-    const uniqueIds = [...new Set(gradingItems.map((gi) => gi.studentId))];
-    return uniqueIds.map((id) => ({
-      value: id,
-      title: studentDisplayNames[id]?.trim() || id,
-    }));
-  }, [gradingItems, studentDisplayNames]);
+  }, [gradingItems, questionMap, problemNumberMap, homeworkById]);
+  const allStudentIds = useMemo(
+    () =>
+      buildStudentFilterOptions(gradingItems, sortAndFilterParams, studentDisplayNames),
+    [
+      gradingItems,
+      studentDisplayNames,
+      sortAndFilterParams.showHomeworkOnly,
+      sortAndFilterParams.showPracticeOnly,
+    ]
+  );
   return (
     <Box>
       <Box display="flex" flexWrap="wrap" gap={2}>
@@ -481,6 +560,7 @@ function GradingItemsList({
   onSelectItem,
   questionMap,
   problemNumberMap,
+  homeworkById,
   studentDisplayNames,
   isPeerGrading,
   selectedItem,
@@ -494,6 +574,7 @@ function GradingItemsList({
   ) => void;
   questionMap: Record<string, FTMLProblemWithSolution>;
   problemNumberMap: Map<string, number>;
+  homeworkById: Record<string, HomeworkInfo>;
   studentDisplayNames: Record<string, string>;
   isPeerGrading: boolean;
   selectedItem?: SelectedGradingItem;
@@ -554,12 +635,13 @@ function GradingItemsList({
                       numSubProblemsInstructorGraded,
                     },
                     problemNumberMap,
-                    questionMap
+                    questionMap,
+                    homeworkById
                   )}
                   secondary={
                     isPeerGrading
                       ? undefined
-                      : studentDisplayNames[studentId]?.trim() || studentId
+                      : studentDisplayName(studentId, studentDisplayNames)
                   }
                 />
               </ListItemButton>
@@ -1329,8 +1411,6 @@ interface SortAndFilterParams {
   showPracticeOnly: boolean;
 }
 
-type ProblemKindFilter = Pick<SortAndFilterParams, 'showHomeworkOnly' | 'showPracticeOnly'>;
-
 function nextProblemKindFilter(prev: ProblemKindFilter, kind: 'homework' | 'practice'): ProblemKindFilter {
   if (kind === 'homework') {
     return { showHomeworkOnly: !prev.showHomeworkOnly, showPracticeOnly: false };
@@ -1389,26 +1469,44 @@ export function GradingInterface({
     showPracticeOnly: false,
   });
   const [gradingItems, setGradingItems] = useState<GradingItem[]>([]);
+  const [homeworkById, setHomeworkById] = useState<Record<string, HomeworkInfo>>({});
   const [studentDisplayNames, setStudentDisplayNames] = useState<Record<string, string>>({});
-  const homeworkMap = useRef<Record<string, HomeworkInfo>>({});
   const questionMap = useRef<Record<string, FTMLProblemWithSolution>>({});
 
   const [selected, setSelected] = useState<SelectedGradingItem | undefined>(undefined);
 
   const problemNumberMap = useMemo(() => {
-    return buildProblemNumberMap(Object.values(homeworkMap.current), gradingItems);
-  }, [gradingItems]);
+    return buildProblemNumberMap(Object.values(homeworkById), gradingItems);
+  }, [gradingItems, homeworkById]);
 
   const selectedGradedItems = useMemo(
     () =>
       getSelectedGradingItems(
         gradingItems,
         sortAndFilterParams,
-        homeworkMap.current,
+        homeworkById,
         questionMap.current
       ),
-    [gradingItems, sortAndFilterParams]
+    [gradingItems, sortAndFilterParams, homeworkById]
   );
+
+  useEffect(() => {
+    if (!isInstructorUser) return;
+    setSortAndFilterParams((prev) => {
+      const validIds = studentIdsForProblemKind(gradingItems, prev);
+      const studentId = prev.multiSelectField.studentId.filter((id) => validIds.has(String(id)));
+      if (studentId.length === prev.multiSelectField.studentId.length) return prev;
+      return {
+        ...prev,
+        multiSelectField: { ...prev.multiSelectField, studentId },
+      };
+    });
+  }, [
+    isInstructorUser,
+    gradingItems,
+    sortAndFilterParams.showHomeworkOnly,
+    sortAndFilterParams.showPracticeOnly,
+  ]);
 
   const selectGradingItem = useCallback((item?: GradingItem) => {
     const nextAnswerId = Number(item?.answerId);
@@ -1443,13 +1541,13 @@ export function GradingInterface({
       return acc;
     }, {} as Record<string, FTMLProblemWithSolution>);
 
-    homeworkMap.current = nextHomeworkMap;
     questionMap.current = nextQuestionMap;
+    setHomeworkById(nextHomeworkMap);
     setGradingItems(res.gradingItems);
     setStudentDisplayNames(res.studentDisplayNames ?? {});
     return {
       gradingItems: res.gradingItems,
-      homeworkMap: nextHomeworkMap,
+      homeworkById: nextHomeworkMap,
       questionMap: nextQuestionMap,
     };
   }, [courseId]);
@@ -1463,7 +1561,7 @@ export function GradingInterface({
       const refreshedSelectedItems = getSelectedGradingItems(
         refreshed.gradingItems,
         sortAndFilterParams,
-        refreshed.homeworkMap,
+        refreshed.homeworkById,
         refreshed.questionMap
       );
       const refreshedCurrentIndex = selected
@@ -1614,7 +1712,7 @@ export function GradingInterface({
     if (!courseId || !roleResolved) return;
     if (!isInstructorUser) {
       setGradingItems([]);
-      homeworkMap.current = {};
+      setHomeworkById({});
       questionMap.current = {};
       skippedAnswerIdsRef.current = [...readTimedSkips(courseId), ...readAlwaysSkips(courseId)];
       loadNextStudentItem();
@@ -1622,7 +1720,7 @@ export function GradingInterface({
     }
     loadInstructorItems().catch(() => {
       setGradingItems([]);
-      homeworkMap.current = {};
+      setHomeworkById({});
       questionMap.current = {};
     });
   }, [courseId, isInstructorUser, loadInstructorItems, loadNextStudentItem, roleResolved]);
@@ -1733,6 +1831,7 @@ export function GradingInterface({
           <GradingItemOrganizer
             questionMap={questionMap.current}
             problemNumberMap={problemNumberMap}
+            homeworkById={homeworkById}
             studentDisplayNames={studentDisplayNames}
             gradingItems={gradingItems}
             isPeerGrading={effectiveIsPeerGrading}
@@ -1751,6 +1850,7 @@ export function GradingInterface({
               gradingItems={displayedGradingItems}
               questionMap={questionMap.current}
               problemNumberMap={problemNumberMap}
+              homeworkById={homeworkById}
               studentDisplayNames={studentDisplayNames}
               isPeerGrading={effectiveIsPeerGrading}
               selectedItem={selected}
