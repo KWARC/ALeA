@@ -15,18 +15,23 @@ export const useIsLoggedIn = () => {
 };
 
 export const IsLoggedInProvider = ({ children }: { children: React.ReactNode }) => {
-  const [loggedIn, setLoggedIn] = useState(getCookie('is_logged_in') === 'true');
+  const [loggedIn, setLoggedIn] = useState(false);
   const [loginCheckPending, setLoginCheckPending] = useState(true);
 
   useEffect(() => {
     axios
-      .get('/api-public/is-logged-in')
-      .then((response) => {
-        const isLoggedIn = response.data?.isLoggedIn ?? false;
-        setLoggedIn(isLoggedIn);
+      .get('/oauth2/userinfo')
+      .then(() => {
+        setLoggedIn(true);
+        // Legacy sync checks (isLoggedInViaCookie) read this client-side cookie.
+        if (getCookie('is_logged_in') !== 'true') {
+          document.cookie = 'is_logged_in=true; Path=/; SameSite=Lax; Max-Age=86400';
+          window.location.reload();
+        }
       })
       .catch((err) => {
         console.error('Error checking login status:', err);
+        document.cookie = 'is_logged_in=; Path=/; SameSite=Lax; Max-Age=0';
         setLoggedIn(false);
       })
       .finally(() => {

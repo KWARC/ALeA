@@ -1,5 +1,5 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import { executeAndEndSet500OnError, persistUserInfoFromJwt } from '../comment-utils';
+import { executeAndEndSet500OnError, persistUserInfoFromJwt } from './comment-utils';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const persist = await persistUserInfoFromJwt(req);

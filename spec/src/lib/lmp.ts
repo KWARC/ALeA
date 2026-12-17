@@ -274,38 +274,24 @@ const FAKE_USER_DEFAULT_COMPETENCIES: { [id: string]: string[] } = {
   anushka: ['http://mathhub.info/smglom/mv/mod?structure?mathematical-structure'],
 };
 
+function signOut(rd: string) {
+  document.cookie = 'is_logged_in=; Path=/; SameSite=Lax; Max-Age=0';
+  // oauth2-proxy clears its session; the keycloak SSO session survives.
+  window.location.replace(`/oauth2/sign_out?rd=${encodeURIComponent(rd)}`);
+}
+
 export async function logout() {
-  await fetch('/api-public/logout', { method: 'POST' });
-  location.reload();
+  signOut('/');
 }
 
 export async function logoutAndGetToLoginPage() {
-  await fetch('/api-public/logout', { method: 'POST' });
-  const redirectUrl = `/login?target=${encodeURIComponent(window.location.href)}`;
-  window.location.replace(redirectUrl);
+  signOut(`/login?target=${encodeURIComponent(window.location.href)}`);
 }
 
+/** oauth2-proxy -> keycloak. Locally the same URLs are served by pages/api/public/oauth2/*. */
 export function loginUsingRedirect(returnBackUrl?: string) {
   if (!returnBackUrl) returnBackUrl = window.location.href;
-
-  // Check if we need cross-domain auth
-  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
-  const nonFauDomain = process.env['NEXT_PUBLIC_NON_FAU_DOMAIN'];
-  if (currentHost === nonFauDomain) {
-    // Redirect to FAU domain for cross-domain auth
-    const fauDomain = process.env['NEXT_PUBLIC_FAU_DOMAIN'];
-    const crossDomainAuthUrl = `https://${fauDomain}/cross-domain-auth/init?target=${encodeURIComponent(
-      returnBackUrl
-    )}`;
-    window.location.replace(crossDomainAuthUrl);
-    return;
-  }
-
-  const redirectUrl = `${
-    process.env['NEXT_PUBLIC_AUTH_SERVER_URL']
-  }/login?target=${encodeURIComponent(returnBackUrl)}`;
-
-  window.location.replace(redirectUrl);
+  window.location.replace(`/oauth2/start?rd=${encodeURIComponent(returnBackUrl)}`);
 }
 
 export function fakeLoginUsingRedirect(
@@ -318,9 +304,16 @@ export function fakeLoginUsingRedirect(
     return;
   }
   if (!name && !persona) {
-    axios.get(`/api-public/fake-login/${encodeURIComponent(fakeIdSuffix)}`).then(() => {
-      window.location.replace(returnBackUrl || '/');
+    // Local development only: the fake /oauth2/start (pages/api/public/oauth2/start.ts) mints the session.
+    // On staging/prod traefik serves /oauth2/start, ignores these params and starts the real login.
+    const q = new URLSearchParams({
+      rd: returnBackUrl || '/',
+      sub: `fake_${fakeIdSuffix}`,
+      given_name: 'Fake',
+      family_name: fakeIdSuffix,
+      email: `fake_${fakeIdSuffix}@fake.invalid`,
     });
+    window.location.replace(`/oauth2/start?${q.toString()}`);
     return;
   }
   if (!returnBackUrl) returnBackUrl = window.location.href;

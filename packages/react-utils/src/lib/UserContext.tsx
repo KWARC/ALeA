@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { getUserInfo, getUserInformation, UserInfo } from '@alea/spec';
+import { getUserInformation, UserInfo } from '@alea/spec';
 
 interface UserContextType {
   user?: UserInfo | null;
@@ -21,30 +21,21 @@ export const UserContextProvider = ({ children }: { children: React.ReactNode })
   const load = async () => {
     setIsUserLoading(true);
     try {
-      const u = await getUserInfo();
-      if (!u) {
+      // Keycloak test setup: identity comes from the verified JWT on the server (sub), not from LMP.
+      const info = await getUserInformation(true);
+      if (info?.userId) {
+        const givenName = info.firstName ?? '';
+        const sn = info.lastName ?? '';
+        setUser({
+          userId: info.userId,
+          givenName,
+          sn,
+          fullName: `${givenName} ${sn}`.trim(),
+          issued: 0,
+        });
+      } else {
         setUser(null);
-        return;
       }
-      try {
-        const info = await getUserInformation(true);
-        if (info?.userId) {
-          const givenName = info.firstName ?? u.givenName;
-          const sn = info.lastName ?? u.sn;
-          setUser({
-            ...u,
-            userId: info.userId,
-            givenName,
-            sn,
-            fullName: `${givenName ?? ''} ${sn ?? ''}`.trim(),
-          });
-          return;
-        }
-      } catch {
-        /* no database account */
-      }
-      const tokenIdIsNotUserId = u.authKind === 'cdi' || u.authKind === 'fake';
-      setUser(tokenIdIsNotUserId ? { ...u, userId: '' } : u);
     } catch (err) {
       setUser(null);
     } finally {

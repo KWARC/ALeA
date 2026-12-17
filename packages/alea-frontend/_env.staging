@@ -1,3 +1,8 @@
 # Note: This file does nothing. Copy its contents into .env.local if you need to.
 NEXT_PUBLIC_AUTH_SERVER_URL=https://lms-staging.kwarc.info
 NEXT_PUBLIC_LMP_URL=https://lms-staging.kwarc.info
+
+# Keycloak test (server-side JWT verification, userId = sub)
+KEYCLOAK_ISSUER=https://keycloak.kwarc.info/realms/kwarc-alea
+KEYCLOAK_AUDIENCE=app-alea
+# KEYCLOAK_JWKS_URL defaults to $KEYCLOAK_ISSUER/protocol/openid-connect/certs

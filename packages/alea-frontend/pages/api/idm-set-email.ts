@@ -11,6 +11,7 @@ import {
   setUserInfoEmailOrSetError,
   userHasIdmAccount,
 } from './comment-utils';
+import { logNoUserId } from './auth-debug'; // AUTH-DEBUG-LOG
 import { sendVerificationEmail } from './public/signup';
 
 async function sendMailOr500(
@@ -104,7 +105,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (isCdiAuthEnabled()) {
     const jwtInfo = await getJwtUserInfo(req);
-    if (!jwtInfo?.authKind) return res.status(403).json({ message: 'Could not get userId' });
+    if (!jwtInfo?.authKind) {
+      logNoUserId(req, 'idm-set-email (cdi)', { jwtInfoResolved: !!jwtInfo }); // AUTH-DEBUG-LOG
+      return res.status(403).json({ message: 'Could not get userId' });
+    }
 
     if (jwtInfo.authKind === 'email')
       return res.status(403).json({ message: 'Only uni email here' });
@@ -129,7 +133,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
       return sendMailOr500(req, res, saved.email, saved.verificationToken);
     }
-    if (!jwtInfo.cdiId) return res.status(403).json({ message: 'Could not get userId' });
+    if (!jwtInfo.cdiId) {
+      logNoUserId(req, 'idm-set-email (missing cdiId)', { authKind: jwtInfo.authKind }); // AUTH-DEBUG-LOG
+      return res.status(403).json({ message: 'Could not get userId' });
+    }
     return handleCdiStaging(req, res, jwtInfo.cdiId);
   }
 
