@@ -1,0 +1,437 @@
+# IdM / email ids → Keycloak id
+
+**Status:** design proposal, rewritten Dec 2026. It replaces the earlier "IdM id → Cdi id → email" plan
+(`idm-to-cdi-migration.md`, see git history). That plan assumed ALeA would mint its own ids, key data by email,
+and re-key everything in one downtime. None of that holds any more. The runbook is
+[idm-to-keycloak-switchover.md](./idm-to-keycloak-switchover.md). Product answers of 18 Dec 2026 are recorded in
+[Decisions](#decisions-18-dec-2026). [Open questions](#open-questions): none at the moment. Progress and blockers: [Task list](#task-list).
+
+In this document, **keycloak id** means the `sub` claim of the Keycloak access token. oauth2-proxy also
+exposes it as `x-auth-request-user` and in `/oauth2/userinfo` as `user`. It is a stable UUID.
+
+---
+
+## What changed (confirmed by the product owner)
+
+| # | Decision |
+| --- | --- |
+| 1 | **All** users move to Keycloak, not only IdM users. That includes email-password users. **Fake users cease to exist.** |
+| 2 | The new person id is the **keycloak id**. There is no "Cdi id" and ALeA does not create ids of its own. `userInfo.cdiId`, `unverifiedUsers`, and `NEXT_PUBLIC_CDI_AUTH` go away. |
+| 3 | LMP is **not re-keyed** during the switch. When ALeA has confirmed a person's old id and keycloak id, it calls the LMP API **`set-alias`**. That tells LMP about the mapping between the old id (**IdM id** for IdM users, **email** for email-password users) and the keycloak id. After that ALeA keeps calling LMP as usual, with a token that carries the new id. LMP decodes the token and handles the rest. |
+| 4 | ALeA re-keys its **own** data **live, per user, at first login**, but only for users whose token passes the [email policy](#email-policy). Order: ALeA re-keys first, then calls `set-alias`. ALeA is **blocked for that user** until both are done, and each user's status is kept in the database. See [below](#what-alea-does-with-its-own-data-decision-4). |
+| 5 | Keycloak forces the user to provide an email, and to confirm it. The token carries it (`email`, `email_verified`). ALeA no longer collects or verifies email. ALeA is not involved until Keycloak is done. |
+| 6 | ALeA enforces a **two-way email policy**. A **FAU IdM user** is a token whose **`eppn`** claim is present **and ends with `@fau.de`** (`eppn` is not an email address). A FAU IdM user's email **must** end with `@fau.de`. **Every other user** (no `eppn`, or an `eppn` that does not end with `@fau.de`) is a non-FAU user, and their email **must not** end with `@fau.de`. A token that breaks the policy is **not accepted at all**: no account is created, nothing is paired or aliased, and the user is told to correct their email at a link provided by the Keycloak owner. |
+
+---
+
+## What the token gives ALeA
+
+From the token anatomy in `keycloak-docs/keycloak-docs.tex` (appendix 1) and the verified staging test:
+
+| Claim | Use in ALeA |
+| --- | --- |
+| `sub` | **The user id** (`userInfo.userId`). Stable and unique. Any account type. |
+| `email`, `email_verified` | Pairing with old accounts, mail to the user, display. Require `email_verified === true` (defence in depth, Keycloak already enforces it). Not unique across time: a user can change it in Keycloak. |
+| `given_name`, `family_name`, `name` | Names for new `userInfo` rows (see [problem 8](#problems-and-risks)). Today only `sub`, the two names and `name` are read (`claimsToUserInfo`). |
+| `eppn` | Present only for SSO (FAU IdM) logins. Present **and** ending in `@fau.de` means FAU IdM user, which selects the side of the [email policy](#email-policy) that applies. Hash-like, pseudonymous (`4d55…@fau.de` in the example). **Not** the old IdM id. |
+| `preferred_username` | Same as the email for SSO users. Not used. |
+| `aud`, `iss`, `azp` | Verified in `getJwtUserInfo`. `aud` is per environment (`app-alea-staging` on staging). |
+
+There is **no way to derive the old IdM id from the token.** The only join between the old world and the
+new one is the **email**.
+
+---
+
+## Identity model
+
+- `userInfo.userId` = keycloak id, for every user after migration. New users get it from the start.
+- `userInfo.idmId` stays as history (it is the LMP alias source). Do not use it for new lookups.
+- `userInfo.email` becomes a **cache of the token email**, refreshed on login. It stays `UNIQUE`, which also
+  prevents two old rows sharing an email.
+- `userInfo.cdiId`, table `unverifiedUsers`, `saltedPassword`, `verificationToken` and the password-reset
+  columns become unused. The old bcrypt password hashes are **never used again** after the cutover. Remove the
+  columns **after** all users have migrated, not before.
+- Whether a user is a "campus" (FAU IdM) user is **derived from the token** (`eppn` present and ending in `@fau.de`). It is not stored.
+  `isCampusAccount`, the `authProvider` field and `isFauId(userId)` need to be reworked, because `userId` is
+  now a UUID.
+
+---
+
+## Flows
+
+All of this runs inside one server-side function, called from `getUserInfo` the first time a `sub` is seen
+(see [Where it runs](#where-it-runs)).
+
+1. **Returning user** (`userInfo` row with `userId = sub` exists): nothing to do. Refresh `email`, and names if
+   policy says so.
+2. **First login, old account exists:** find an old row whose **verified** email equals the token email (see
+   [Pairing rule](#pairing-rule)). If found, this is a **confirmed pair** `(oldId, sub)`. Run the
+   [migration steps](#migration-steps-decided-option-1).
+3. **First login, no old account:** insert `userInfo(userId = sub, email, first/last name from the token)`.
+4. **Email policy fails** (a FAU IdM user without an `@fau.de` email, or any other user with an `@fau.de`
+   email): do **nothing**: no row, no pairing, no re-key, no alias. Answer with a specific error and the
+   correction link. See [Email policy](#email-policy).
+
+### Pairing rule
+
+A pair is confirmed only if **all** of these hold:
+
+1. The token passes the [email policy](#email-policy): `email_verified` is true, the email (normalised,
+   `normalizeUserEmail`) is non-empty, and the `@fau.de` rule for this user type holds.
+2. There is exactly one `userInfo` row with `email = token email` **and `isVerified = 1`**. The old verified flag
+   matters: before the switch an IdM user could type an email without proving ownership. Without this check, the
+   real owner of that address could later take over the other person's account. CSV-filled emails are treated
+   as verified today (`email-as-userid-migration.md`).
+3. That row's `userId` is not already a keycloak id, and no other `sub` is already paired to it.
+4. The old id (`idmId ?? userId`) is not already aliased to another `sub`.
+
+A violation of 3 or 4 is **skip and support**, never an automatic merge.
+
+Old id for the alias call: `idmId` for IdM rows, `userId` (the email) for email-password rows. Fake users do not
+exist any more, so they are never paired.
+
+---
+
+## What ALeA does with its own data (decision 4)
+
+Once a pair is confirmed, what happens to the rows keyed by the old id?
+
+| Option | What | Pros | Cons |
+| --- | --- | --- | --- |
+| **1. Live re-key at first login** (**chosen**) | Per user, inside the login: rewrite every person-id column (old → `sub`) in the comments DB and the grading DB, then call `set-alias`. | One key space for ever. No alias lookups in queries. The code already exists: `idmUserIdRewrite.ts` has the column list (29 columns, `ACLMembership`, the `courseMetadata.instructors` JSON, `grading.userId`). Small work per person. | Two databases, no distributed transaction, so it needs idempotent steps and a state record. Concurrent first requests need a lock. In-memory ACL cache must be refreshed. `userInfo.userId` is a primary key referenced by FKs with `NoAction`, so child rows move first or constraints must be handled. The scan of `courseMetadata.instructors` JSON per migration. |
+| **2. Alias only, legacy id stays the data key** | Keep `userInfo.userId` = old id. Add a `keycloakId` column. `getUserId` returns the old id for paired users, `sub` for new ones. Call `set-alias`. | No data rewrite. Cannot corrupt anything. Trivially reversible. | Mixed key space for ever (8-char IdM ids, emails, UUIDs). `isFauId`-style code stays. Contradicts decision 2 ("the id is the sub"). Every new feature must remember which id to use. |
+| **3. Alias now, batch re-key later** | Option 2 at the cutover. Run Option 1's rewrite as a batch in a maintenance window once most users have logged in. | Lowest risk at the cutover. Ends with one key space. | Two code paths and a mixed state for weeks. Users who never log in again stay on the old key. Still needs the batch to be written and tested. |
+| **4. Eager batch before the cutover** | Re-key everyone in one downtime, like the old plan. | One moment, one state. | **Not possible**: the `sub` does not exist until a person has logged in. Only works if the Keycloak owner pre-creates (imports) every user, with email, before the cutover. |
+
+**Decision (18 Dec 2026): Option 1**, live re-key at first login, **only for users whose email passes the policy**.
+Option 3 stays the fallback if the dry run on a production snapshot shows problems. Reasons: the rewrite code
+and column list already exist and were reviewed for the old plan; each user's rewrite is small and
+independent; and a single key space is what decision 2 asks for.
+
+### Migration steps (decided: option 1)
+
+**Order: ALeA re-keys first, then `set-alias`. ALeA is blocked for that user until both have finished.**
+Make every step idempotent and keep the progress of every user in a new table
+`userMigration(oldId PK, keycloakId UNIQUE, status, attempts, lastError, startedAt, updatedAt)`.
+
+| Status | Meaning |
+| --- | --- |
+| `started` | Pairing confirmed, nothing rewritten yet. |
+| `comments_rekeyed` | The comments DB transaction committed. The grading DB is not rewritten yet. |
+| `grading_rekeyed` | The grading DB is rewritten too. `set-alias` is not confirmed yet (it is idempotent, so a repeat call is harmless). |
+| `done` | `set-alias` succeeded and the ACL cache is refreshed. The user is unblocked. |
+| `conflict` | The pairing rule failed at step 2 (skip and support). Not retried. |
+| `reversed` | Rolled back by `reverseKeycloakMigration.ts`. |
+
+1. Take a per-user lock (MySQL `GET_LOCK('migrate:<sub>')` or a unique row).
+2. Re-check the pairing rule inside the lock. On failure write `conflict` and stop. Otherwise insert or load the
+   `userMigration` row (`started`).
+3. **ALeA:** rewrite the comments DB in one transaction (child columns first, `userInfo.userId` last), then the
+   grading DB. Set `comments_rekeyed` after the first and `grading_rekeyed` after the second.
+4. **LMP:** call `set-alias(oldId → sub)`. On success set `done`.
+5. Refresh the in-memory ACL membership for this user (recompute the affected ACLs).
+6. Release the lock.
+
+**Blocking.** While the status is not `done`, every request from that `sub` gets a retryable **503** and a
+message such as "Your account is being migrated, please try again in a minute". Nothing for that user is
+read or written in the meantime. A failed step (for example LMP unreachable) keeps the user blocked: the status
+stays, `attempts` and `lastError` are updated, and the next request or a background job resumes from the
+saved status. A user is therefore never left half-migrated and active.
+
+**Failure check script (written).** `packages/nodejs-scripts/src/checkKeycloakMigration.ts`, run any time. It reports: counts per status; every row not `done` with its
+`lastError`, `attempts` and age; all `conflict` rows with the reason; and old rows (`idmId` set, `userId` still
+equal to `idmId`) that have **not** yet migrated, so you can tell stragglers from failures. It only reads.
+
+The `userMigration` rows are also the reverse map for a rollback: `reverseKeycloakMigration.ts` (dry run by default)
+re-keys them back. The re-key itself (`userIdRekey.ts`) is direction-agnostic and shared. The table is added by migration
+`20261218120000_add_user_migration`. See the [rollback](./idm-to-keycloak-switchover.md#rollback) and the
+[branch strategy](./idm-to-keycloak-switchover.md#branch-strategy).
+
+### Where it runs
+
+`getUserInfo` (called by ~77 route handlers) already does one `userInfo` lookup per request. Put the
+"first time we see this `sub`" logic there, so a first request that is not `get-user-information` (the client
+fires many in parallel) still provisions the user. An in-process cache of known `sub`s avoids repeating the
+lookup.
+
+---
+
+## Email policy
+
+A **FAU IdM user** has an `eppn` claim that is present **and ends with `@fau.de`**. Everyone else (no `eppn`, or
+an `eppn` that does not end with `@fau.de`) is a **non-FAU user**.
+
+| User | Email must | If violated |
+| --- | --- | --- |
+| FAU IdM user | end with `@fau.de` (`isFauDeEmail`) | error `EMAIL_MUST_BE_FAU` |
+| Non-FAU user | **not** end with `@fau.de` | error `EMAIL_MUST_NOT_BE_FAU` |
+
+Plus the generic checks: `email` non-empty and `email_verified === true`. Otherwise `EMAIL_UNVERIFIED`.
+
+**Behaviour on violation:**
+
+- **Block the whole account, not just the pairing.** If a violating user were allowed to continue, ALeA would
+  create an empty `userInfo(userId = sub)` row for them. Once they fix the email, that row and the old row
+  would both exist for one `sub`, which is a merge case the design deliberately avoids. So nothing is created
+  until the policy passes.
+- Every API call that needs a user answers **403** with a body like
+  `{ "code": "EMAIL_MUST_BE_FAU", "message": "...", "correctionUrl": "<link>" }`.
+  `get-user-information` returns the same, so the frontend can replace the page with a clear message and the
+  link. (This takes over the job of the old `EmailCollectGuard` and `/collect-email`.)
+- **Enforce centrally** on every request, from token claims only (no database access), in the same place the
+  token is verified. A user cannot bypass it by changing the email in Keycloak after migration.
+- **The correction link** is **one link for both error codes**, provided by the Keycloak owner. Until it is
+  known, use the placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL=<EMAIL_CORRECTION_URL, provided by the Keycloak
+  owner>`. It is configuration, not hard-coded.
+- **Message to the user:** after correcting the email at the link, ALeA tells the user to **sign out and sign in
+  again**. (The token keeps the old email until it is refreshed, and Keycloak may require re-verification.)
+
+**Side effects worth knowing:**
+
+- A local Keycloak account that uses someone's `@fau.de` mailbox cannot pair with that person's old IdM row.
+  The owner has to sign in through FAU SSO. That closes a takeover route (mailbox verification alone would
+  otherwise be enough).
+- A federated account whose `eppn` does **not** end in `@fau.de` is a non-FAU user. It is blocked if its email
+  ends in `@fau.de`.
+- FAU IdM users with a non-`@fau.de` email in Keycloak (for example a private address) are blocked until they
+  change it. Before the switch the app already forced IdM users to a `@fau.de` address, so this should be rare.
+- Email-password users who registered with an `@fau.de` address (the old flow allowed it) cannot be local
+  accounts any more. They must sign in with FAU SSO, which then pairs by the same email. See
+  [problem 14](#problems-and-risks).
+
+---
+
+## What becomes obsolete
+
+Remove after the cutover, in this order. Do not delete before all affected users have migrated.
+
+- **Schema:** `userInfo.cdiId`, table `unverifiedUsers` (migrations `20260921170000…`, `20260921180000…`,
+  `20260922163000…`), later `saltedPassword`, `verificationToken`, `passwordReset*`.
+- **API routes:** `login`, `logout`, `signup`, `reset-password`, `send-forgot-email`,
+  `send-verification-email`, `verify-email`, `fake-login/[fakeIdSuffix]` (fake accounts cease to exist),
+  `cross-domain-auth/*`,
+  `idm-set-email`, `update-user-info-from-token`.
+- **Frontend:** `/collect-email` (`collect-email.tsx`), `EmailCollectGuard`, the login and signup pages,
+  `EditProfileDialog` email editing for IdM users.
+- **Code and flags:** `NEXT_PUBLIC_CDI_AUTH` and `isCdiAuthEnabled()`, the `cdi` and `fake` branches in
+  `getUserInfo` / `findUserInfoRowForLms`, `persistUserInfoFromJwt`, `isFauId`, `isFakeXxxId`.
+- **Scripts (`packages/nodejs-scripts/src`):** `rewriteIdmUsersFromMapping.ts`,
+  `summarizeIdmRewriteReport.ts`, `checkIdmEmailMappingCoverage.ts`. Keep `idmUserIdRewrite.ts` (the column
+  list and rewrite functions) and reuse it for the live re-key.
+- **Data:** existing `fake_*` rows are not migrated. They can be deleted after the cutover (a small script in the
+  style of `wipeAnonAccounts`). The fake issuer used for **local development only** (`/oauth2/*` fake) is a
+  developer tool and stays.
+- **Docs:** the sections of `email-as-userid-migration.md` about Phase 6 (the old rewrite).
+
+---
+
+## Problems and risks
+
+1. **Grants for people who have never logged in are impossible.** **Decided:** a person has no access until
+   they have logged in and their keycloak id exists. Wherever an IdM id was used before (ACL membership,
+   instructor lists, grading, ...), the keycloak id (`sub`) is needed. Consequences:
+   - Existing grants on old ids are re-keyed with everything else at that person's first login.
+   - A new grant can only be given to someone who already has a `userInfo` row. An admin finds the person by
+     name or email and the UI stores the `sub`. For someone who has never logged in, the admin has to ask them
+     to log in once first.
+   - A person who has a grant on an old id but never logs in simply has no access. That is intended.
+2. **Admin and grading UIs show ids.** Many screens show or accept `userId`. A UUID is unreadable. They need
+   name and email via a `userInfo` join, and search by email.
+3. **Two databases, no atomicity.** The comments DB and the grading DB cannot be updated in one transaction.
+   Hence the idempotent steps and `userMigration`.
+4. **Concurrency.** The browser fires several API calls in parallel on first load. Without a per-user lock they
+   race into the migration. Also, the ACL membership cache is in memory and per process (a multi-process
+   deployment would each need to refresh).
+5. **Email uniqueness at Keycloak.** One person must not hold two Keycloak accounts with the same email
+   (for example one SSO and one local). Two `sub`s for one email would break the pairing rule. The Keycloak
+   owner has confirmed that duplicate emails are disallowed ([Q8](#decisions-18-dec-2026)).
+6. **People whose Keycloak email differs from the stored one** do not pair. They would see an empty account.
+   **Decided: support only** (no self-service claim flow). The support email address is
+   `achugh@sophize.com` ([Q15](#decisions-18-dec-2026)).
+7. **Lost accounts are no longer a cliff.** Old rows stay in the database under the old id. They can be paired
+   later (for example after CSV fill adds an email). So the fill script and the email-collect page remain
+   useful **until the cutover deployment**, which turns IdM login off and Keycloak login on in one step. After that,
+   no new emails can be collected from IdM users.
+8. **Names.** Keycloak tokens carry names (the old plan assumed none). Keycloak puts the names in the token (confirmed, Q8). Open point: source of truth when the
+   token name and the stored name differ. Proposal: names come from
+   the token for **new** rows; existing rows keep their stored names unless empty.
+9. **LMP and the Keycloak token.** ALeA's calls to LMP (`lmp-redirect`, `get-cards-with-smileys`,
+   `syncQuizResultsToLmp`) still send the old `access_token` cookie. They must forward the Keycloak token
+   (audience `learner-model`). This is already listed as broken in `keycloak-test-limitations.md`.
+10. **Public routes cannot see the user.** The `/api-public/` routes are outside the proxy gate and get no
+    token. That includes the "mixed" routes (`get-comments`, `get-course-info-metadata`, …) and anything
+    that talks to LMP on behalf of the user. See [api-public-split.md](./api-public-split.md).
+11. **Email-password users.** **Decided:** the existing bcrypt hashes are never used again. These users get a
+    Keycloak local account (self-registration with the same, verified email, or a password reset in Keycloak),
+    and are then paired by that email like everyone else. Keycloak must therefore allow self-registration and
+    password reset ([Q8](#decisions-18-dec-2026)). Tell these users in advance.
+12. **Rollback.** Switching the branch back is not enough once people are re-keyed. Use the backup (first hour) or
+    `reverseKeycloakMigration.ts` ([runbook](./idm-to-keycloak-switchover.md#rollback)). Accounts created after the cutover cannot be reversed. Take a
+    full database backup of both databases before the cutover.
+13. **Out of reach as before:** Matomo, interview files and anything outside the comments DB and the grading
+    DB keep the old ids.
+14. **Existing data that breaks the email policy.** Check production **before the cutover** and decide what to
+    tell those people (the numbers decide whether a mail campaign is needed):
+    ```sql
+    -- email-password accounts with an @fau.de address (must now use FAU SSO)
+    SELECT COUNT(*) FROM userInfo
+     WHERE idmId IS NULL AND saltedPassword IS NOT NULL AND LOWER(email) LIKE '%@fau.de';
+    -- real IdM accounts whose stored email is NOT @fau.de (should be 0 by the old rule)
+    SELECT COUNT(*) FROM userInfo
+     WHERE idmId IS NOT NULL AND idmId NOT LIKE 'fake\_%' AND email IS NOT NULL
+       AND LOWER(email) NOT LIKE '%@fau.de';
+    ```
+    I have not run these. Fake users are not audited because they cease to exist.
+15. **LMP down means users stay blocked.** Because a user is blocked until `set-alias` succeeds, an LMP
+    outage during the first days blocks every user who has not migrated yet. Check LMP availability before the
+    cutover, and watch `userMigration` for rows stuck in `comments_rekeyed` or `grading_rekeyed`.
+
+---
+
+## Decisions (18 Dec 2026)
+
+| # | Question | Decision |
+| --- | --- | --- |
+| Q1 | Is a full downtime acceptable? | **Yes**, if needed. The cutover deployment runs in a maintenance window (backup, release, smoke test, open). The per-user re-key itself still happens at each user's first login, because the `sub` does not exist before that. |
+| Q2 | Which data option? | **Option 1**, live re-key at first login, for users with a valid email under the [email policy](#email-policy). A script reports re-key failures ([steps](#migration-steps-decided-option-1)). |
+| Q4 | Order of re-key and alias? | **ALeA re-keys first, then `set-alias`.** ALeA is blocked for that user during the whole process. The status per user is stored in the database (`userMigration`). |
+| Q5 | Self-service "claim my old account" flow? | **No. Support only.** |
+| Q6 | `eppn` present but not `@fau.de`? | **Not a FAU IdM user.** Treated as a non-FAU account: the same rule as for accounts without `eppn` (email must not end in `@fau.de`). |
+| Q7 | Import bcrypt password users? | **No. Password reset.** The old bcrypt hashes are never used after the migration. |
+| Q9 | Fake users? | **They cease to exist.** |
+| Q11 | Production audience? | **Not a question.** It is `app-alea` in production and `app-alea-staging` on staging, set through the `KEYCLOAK_AUDIENCE` env var. Nothing to decide. |
+| Q12 | When does old IdM login stop? | **In the same deployment** that starts Keycloak login. One shot, no overlap. |
+| Q13 | Email correction link? | **One link**, provided by the Keycloak owner. Placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL` until then. |
+| Q14 | Token refresh after correction? | **ALeA tells the user to sign out and sign in again.** |
+| Q3 | `set-alias` contract? | (a) It takes the **old id and the new id**. It does not need to know whether the old id is an IdM id or an email. (b) **Idempotent.** (c) Conflicts return a **4xx error code**. ALeA treats a 4xx as `conflict`: it records the response in `userMigration` and does not retry. (d) LMP handles existing data under the new id **internally**. ALeA does not need to care. |
+| Q8 | Keycloak realm guarantees? | (a) Duplicate emails are **disallowed**. (b) The token **carries names**. (c) **Confirmed**: self-registration with email verification and password reset. (d) **No**, Keycloak cannot enforce the email policy. **ALeA's check is the only one.** |
+| Q10 | Grants for people who never logged in? | **They have no access until they log in** and their keycloak id exists. Wherever IdM ids were used, the keycloak id (uuid) is needed. See [problem 1](#problems-and-risks). |
+| Q15 | Support email address? | **achugh@sophize.com** |
+
+---
+
+## Open questions
+
+None at the moment. Q3, Q8, Q10 and Q15 were answered on 18 Dec 2026 (see [Decisions](#decisions-18-dec-2026)).
+
+
+---
+
+## Task list
+
+Status as of 18 Dec 2026. Legend: ✅ done, ⏳ in progress or written but untested, ⬜ to do (not started), ⛔ blocked (the
+blocker is named in the row). "Owner" is who has to act.
+
+### A. Decisions and documents
+
+| Status | Task | Owner | Notes |
+| --- | --- | --- | --- |
+| ✅ | Design: identity model, pairing rule, data option (live re-key), email policy | dev + product | This document |
+| ✅ | All questions Q1 to Q15 answered | product | [Decisions](#decisions-18-dec-2026) |
+| ✅ | Runbook with branch strategy and rollback | dev | [switchover](./idm-to-keycloak-switchover.md) |
+| ⬜ | Decide the date after which rollback is no longer offered | product | Needed before the cutover |
+| ⬜ | Review these documents with the LMP and Keycloak owners | dev | |
+
+### B. Already done in the code
+
+| Status | Task | Notes |
+| --- | --- | --- |
+| ✅ | Verify the Keycloak JWT in ALeA (issuer, audience, JWKS) | Works on staging. Env: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION` |
+| ✅ | Split public routes into `/api-public/*` (proxy prefix scheme) | Committed locally on `main`, **not pushed** |
+| ✅ | Remove the unused concept-position feature | Committed locally |
+| ⏳ | `userMigration` table: schema and migration `20261218120000_add_user_migration` | Written, **not applied** to any database |
+| ⏳ | Shared re-key `userIdRekey.ts` (direction-agnostic) | Written, **not run** |
+| ⏳ | `checkKeycloakMigration.ts` (failure report) | Written, **not run** |
+| ⏳ | `reverseKeycloakMigration.ts` (rollback, dry run by default) | Written, **not run** |
+| ⏳ | Debug logging for the staging 403 (`auth-debug.ts`, lines marked `AUTH-DEBUG-LOG`) | Remove before the cutover. Steps are in the file header |
+
+### C. ALeA code still to write (branch `keycloak`)
+
+| Status | Task | Depends on |
+| --- | --- | --- |
+| ⬜ | Switch `userId` to the token `sub` in `getUserInfo` / `getJwtUserInfo` and drop the `cdi`/`fake` branches | |
+| ⬜ | Email policy, checked centrally on every request from token claims: `EMAIL_UNVERIFIED`, `EMAIL_MUST_BE_FAU`, `EMAIL_MUST_NOT_BE_FAU`, 403 body with `correctionUrl`, no row created on violation | |
+| ⬜ | Pairing at first login: find the old row by verified email (old row must be `isVerified`), apply the checks in the [pairing rule](#pairing-rule) | Email policy |
+| ⬜ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) | Migration applied |
+| ⬜ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) | Lock |
+| ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
+| ⬜ | Refresh the in-memory ACL membership cache for the user after `done` | |
+| ⬜ | Block with a retryable 503 and a clear message until the status is `done` | State machine |
+| ⬜ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token) | Email policy |
+| ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
+| ⬜ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message | Email policy, correction URL |
+| ⬜ | Frontend: login/logout use the Keycloak proxy endpoints. Remove the login, signup, reset-password pages | |
+| ⬜ | Admin and grading UIs: show name and email instead of ids, search users by name or email, store the `sub` on grants ([problems 1 and 2](#problems-and-risks)) | |
+| ⬜ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)) | |
+| ⛔ | Remove obsolete code, routes and schema ([What becomes obsolete](#what-becomes-obsolete)) | ⛔ Only after the permanent merge. Schema drops are a separate release |
+| ⬜ | Public routes that need the user (mixed routes) | See [problem 10](#problems-and-risks) |
+
+### D. Tests
+
+| Status | Task |
+| --- | --- |
+| ⬜ | Unit tests: email policy (all rows of the table, `eppn` edge cases), pairing rule, state machine transitions and resume |
+| ⬜ | Concurrency test: many parallel first requests for one `sub` provision exactly once |
+| ⬜ | Failure injection: LMP unreachable after `grading_rekeyed`, crash between the comments DB and the grading DB |
+| ⬜ | Staging test with a real paired user end to end (needs a Keycloak test user whose email matches a staging `userInfo` row) |
+| ⬜ | Rehearse rollback: migrate a sample, run `reverseKeycloakMigration.ts`, compare row counts per table |
+
+### E. Other teams
+
+| Status | Task | Owner | Blocker / note |
+| --- | --- | --- | --- |
+| ⛔ | Expose `set-alias(oldId, newId)` on LMP (idempotent, 4xx on conflict) | LMP team | ⛔ Contract is agreed ([Q3](#decisions-18-dec-2026)). Confirm it is **deployed** |
+| ⛔ | LMP accepts Keycloak tokens (audience `learner-model`) and, during the rollback window, the old ones | LMP team | ⛔ |
+| ⬜ | Realm `kwarc-alea` in production: duplicate emails off, names required, self-registration and password reset on, email verification on | Keycloak owner | Promised ([Q8](#decisions-18-dec-2026)). Verify on the production realm |
+| ⬜ | Production audience mapper (`app-alea`) and the `eppn` mapper | Keycloak owner | |
+| ⛔ | The **email correction link** | Keycloak owner | ⛔ Waiting for the link. Placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL` until then |
+| ⬜ | Traefik: `/api/` behind ForwardAuth for production, anonymous API calls answer 401, `X-Auth-Request-Access-Token` forwarded, public prefix `/api-public/` unprotected | Admin | Verified on staging only |
+| ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION`, `NEXT_PUBLIC_EMAIL_CORRECTION_URL` | dev + admin | |
+
+### F. Before the cutover
+
+| Status | Task | Owner |
+| --- | --- | --- |
+| ⬜ | Run the email audit queries ([problem 14](#problems-and-risks)) on production | dev |
+| ⬜ | Keep `/collect-email` and the CSV email fill running until the cutover (the only source of verified emails) | dev |
+| ⬜ | Announce to users: sign in through Keycloak, password users set a new password, `@fau.de` password accounts must use FAU SSO, the support address `achugh@sophize.com` | product |
+| ⬜ | Dry run on a snapshot of both production databases: pair a sample, time one re-key, compare counts, test resume at every status | dev |
+| ⬜ | Check LMP availability ([problem 15](#problems-and-risks)) | dev |
+| ⬜ | Full backup of the comments DB and the grading DB | admin |
+| ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` | dev |
+| ⬜ | Push the `/api-public` split and make sure `main` and `keycloak` both contain it; merge `main` into `keycloak`; start the code freeze | dev |
+| ⬜ | Apply migration `20261218120000_add_user_migration` to production (additive, safe for `main`) | dev |
+
+### G. Cutover and after
+
+| Status | Task |
+| --- | --- |
+| ⬜ | Cutover in the maintenance window ([switchover](./idm-to-keycloak-switchover.md#cutover-maintenance-window)) |
+| ⬜ | Run `checkKeycloakMigration.ts` daily at first, retry stuck users, work through `conflict` rows with support |
+| ⬜ | At the rollback deadline: merge `keycloak` into `main` |
+| ⬜ | Cleanup release: drop `cdiId`, `unverifiedUsers`, password columns, old routes and scripts. Delete `fake_*` rows |
+
+### Critical path
+
+The cutover is blocked by: the LMP `set-alias` endpoint and Keycloak-token support, the correction link, the
+Keycloak production realm settings, and the forward migration code (section C, the biggest piece of work).
+Everything in sections C and D can start now.
+
+---
+
+## Out of scope
+
+- Merging two old accounts of one person (collision means support).
+- Recovery for people who never had a verified email and do not log in with a matching email.
+- Rewriting Matomo or interview files.
+- Authorisation by `azp` or role (see `keycloak-test-limitations.md`).
+
+---
+
+## Relation to other documents
+
+- [idm-to-keycloak-switchover.md](./idm-to-keycloak-switchover.md): the runbook.
+- [email-as-userid-migration.md](./email-as-userid-migration.md): done and in production. It put verified emails on
+  `userInfo`, which is the pairing source here. Its "Phase 6" is superseded by this document.
+- [keycloak-test-limitations.md](./keycloak-test-limitations.md): what the staging test covered.
+- [api-public-split.md](./api-public-split.md): proxy prefixes and which routes see the user.
