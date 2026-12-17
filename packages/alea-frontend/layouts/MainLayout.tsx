@@ -11,6 +11,7 @@ import { useRouter } from 'next/router';
 import { useContext, useEffect, useState } from 'react';
 import { Header } from '../components/Header';
 import { CourseHeader } from '../components/CourseHeader';
+import { DrawingLayer } from '../components/drawing/DrawingLayer';
 import { SimpleHighlighter } from '../components/highlighter/SimpleHighlighter';
 import { useAllCourses } from '../hooks/useAllCourses';
 import { getLocaleObject } from '../lang/utils';
@@ -184,6 +185,7 @@ export default function MainLayout({
         <Header />
         <ReportProblemPopover />
         <SimpleHighlighter />
+        <DrawingLayer />
         {!hideCourseHeader && courseInfo && (
           <CourseHeader
             courseName={courseInfo.courseName}

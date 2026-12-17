@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { getLocaleObject } from '../lang/utils';
 import styles from '../styles/header.module.scss';
 import NotificationButton from './NotificationButton';
+import { AnnotationToggleButton } from './annotations/AnnotationToggleButton';
 import { useColorMode } from '../contexts/ColorModeContext';
 import Brightness4Icon from '@mui/icons-material/Brightness4';
 import Brightness7Icon from '@mui/icons-material/Brightness7';
@@ -204,6 +205,7 @@ export function Header({ headerBgColor }: { headerBgColor?: string }) {
         </Link>
         <Box>
           <Box display="flex" alignItems="center">
+            <AnnotationToggleButton />
             <NotificationButton bgColor="primary.400" />
             <ThemeToggleButton />
             <Link href="/help" tabIndex={-1}>

@@ -3,9 +3,17 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { Box, IconButton, Paper, Tooltip, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAnnotationsEnabled } from '../annotations/annotationMode';
+import {
+  ANNOTATION_ACTIVE,
+  ANNOTATION_ON_SURFACE,
+  annotationDividerSx,
+  annotationIconSx,
+  annotationLabelSx,
+  annotationPaperSx,
+} from '../annotations/annotationTheme';
 import {
   createAnchor,
-  getFragmentChain,
   HighlightAnchor,
   HIGHLIGHT_COLORS,
   COLOR_LABELS,
@@ -63,6 +71,7 @@ function buildHighlightCss(): string {
   return rules.join('\n');
 }
 export function SimpleHighlighter() {
+  const annotationsEnabled = useAnnotationsEnabled();
   const [highlights, setHighlights] = useState<HighlightAnchor[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingSelection, setPendingSelection] = useState<{
@@ -91,6 +100,16 @@ export function SimpleHighlighter() {
     style.textContent = buildHighlightCss();
     document.head.appendChild(style);
     return () => style.remove();
+  }, [mounted]);
+  useEffect(() => {
+    if (!mounted) return;
+    return () => {
+      if (typeof CSS === 'undefined' || !CSS.highlights) return;
+      for (const color of Object.keys(HIGHLIGHT_COLORS)) {
+        CSS.highlights.delete(highlightBucket(color));
+      }
+      CSS.highlights.delete('alea-hl-selected');
+    };
   }, [mounted]);
   const publish = useCallback(() => {
     if (typeof CSS === 'undefined' || !CSS.highlights) return;
@@ -197,7 +216,7 @@ export function SimpleHighlighter() {
     return { top, left };
   }, []);
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || !annotationsEnabled) return;
     const handler = () => {
       if (dragging.current) return;
       const sel = window.getSelection();
@@ -207,9 +226,10 @@ export function SimpleHighlighter() {
       if (!nearestFragment(range.startContainer)) return setPendingSelection(null);
       setPendingSelection({ range: range.cloneRange(), ...measurePending(range) });
     };
+    handler();
     document.addEventListener('selectionchange', handler);
     return () => document.removeEventListener('selectionchange', handler);
-  }, [mounted, measurePending]);
+  }, [annotationsEnabled, mounted, measurePending]);
   useEffect(() => {
     if (!mounted || !pendingSelection) return;
     const onScroll = () => {
@@ -222,7 +242,7 @@ export function SimpleHighlighter() {
     return () => document.removeEventListener('scroll', onScroll, true);
   }, [mounted, pendingSelection, measurePending]);
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || !annotationsEnabled) return;
     const onClick = (e: MouseEvent) => {
       if (dragging.current) return;
       const target = e.target as HTMLElement;
@@ -233,7 +253,14 @@ export function SimpleHighlighter() {
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
-  }, [mounted, highlights]);
+  }, [annotationsEnabled, mounted, highlights]);
+
+  useEffect(() => {
+    if (annotationsEnabled) return;
+    endDragRef.current?.();
+    setPendingSelection(null);
+    setSelectedId(null);
+  }, [annotationsEnabled]);
   const persist = useCallback((next: HighlightAnchor[]) => {
     setHighlights(next);
     saveHighlights(next);
@@ -302,7 +329,6 @@ export function SimpleHighlighter() {
   }
   if (!mounted) return null;
   const sourceUrl = selected ? sourceUrlFromFragmentUri(selected.fragmentUri) : null;
-  const chain = pendingSelection ? getFragmentChain(pendingSelection.range.startContainer) : [];
   const noNativeHighlightApi = typeof CSS === 'undefined' || !CSS.highlights;
   const swatches = (onPick: (color: string) => void, current?: string) =>
     Object.entries(HIGHLIGHT_COLORS).map(([name, hex]) => {
@@ -321,8 +347,8 @@ export function SimpleHighlighter() {
               borderRadius: isUnderline ? 0 : '50%',
               backgroundColor: isUnderline ? 'transparent' : hex,
               border: isUnderline ? 'none' : '1px solid rgba(0,0,0,0.3)',
-              outline: current === name ? '2px solid #1976d2' : 'none',
-              outlineOffset: '2px',
+              outline: current === name ? `3px solid ${ANNOTATION_ACTIVE}` : 'none',
+              outlineOffset: '1px',
               cursor: 'pointer',
               ':hover': { transform: 'scale(1.15)' },
             }}
@@ -347,6 +373,8 @@ export function SimpleHighlighter() {
         </Tooltip>
       );
     });
+  if (!annotationsEnabled) return null;
+
   return (
     <>
       {pendingSelection &&
@@ -364,15 +392,11 @@ export function SimpleHighlighter() {
               p: '4px 8px',
               borderRadius: '20px',
               zIndex: 1300,
+              ...annotationPaperSx,
             }}
             onMouseDown={(e) => e.preventDefault()}
           >
             {swatches((c) => addHighlight(c))}
-            {chain[0] && (
-              <Typography variant="caption" sx={{ ml: '4px', color: 'text.secondary' }}>
-                {chain[0].fragmentKind}
-              </Typography>
-            )}
           </Paper>,
           document.body
         )}
@@ -426,12 +450,18 @@ export function SimpleHighlighter() {
                 p: '4px 8px',
                 borderRadius: '20px',
                 zIndex: 1250,
+                ...annotationPaperSx,
               }}
             >
               {swatches((color) => updateSelected({ color }), selected.color)}
-              <Box sx={{ width: '1px', height: 20, backgroundColor: 'divider', mx: '2px' }} />
+              <Box sx={{ mx: '2px', ...annotationDividerSx }} />
               <Tooltip title="Delete highlight">
-                <IconButton size="small" aria-label="Delete highlight" onClick={deleteSelected}>
+                <IconButton
+                  size="small"
+                  aria-label="Delete highlight"
+                  onClick={deleteSelected}
+                  sx={annotationIconSx}
+                >
                   <DeleteOutlineIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
@@ -452,6 +482,7 @@ export function SimpleHighlighter() {
               width: 380,
               p: 1.5,
               zIndex: 1300,
+              ...annotationPaperSx,
               borderLeft: `6px solid ${HIGHLIGHT_COLORS[selected.color] ?? '#999'}`,
             }}
           >
@@ -459,7 +490,12 @@ export function SimpleHighlighter() {
               <Typography variant="subtitle2" fontWeight="bold">
                 Anchored to {selected.fragmentKind}
               </Typography>
-              <IconButton size="small" aria-label="Close panel" onClick={() => setSelectedId(null)}>
+              <IconButton
+                size="small"
+                aria-label="Close panel"
+                onClick={() => setSelectedId(null)}
+                sx={annotationIconSx}
+              >
                 <DeleteOutlineIcon fontSize="small" sx={{ opacity: 0 }} />
                 <Box component="span" sx={{ position: 'absolute', fontSize: 16 }}>
                   ×
@@ -475,7 +511,7 @@ export function SimpleHighlighter() {
             <Typography
               variant="caption"
               component="div"
-              sx={{ wordBreak: 'break-all', color: 'text.secondary' }}
+              sx={{ wordBreak: 'break-all', ...annotationLabelSx }}
             >
               {selected.fragmentUri}
             </Typography>
@@ -486,7 +522,12 @@ export function SimpleHighlighter() {
             </Typography>
 
             {sourceUrl && (
-              <a href={sourceUrl} target="_blank" rel="noreferrer" style={{ color: 'dodgerblue' }}>
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: ANNOTATION_ON_SURFACE }}
+              >
                 <Typography variant="caption" fontWeight="bold">
                   Open LaTeX source&nbsp;
                   <OpenInNewIcon sx={{ fontSize: 12, verticalAlign: 'middle' }} />
