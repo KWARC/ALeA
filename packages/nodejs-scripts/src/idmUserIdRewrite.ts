@@ -61,7 +61,7 @@ type UserInfoHit = {
   isVerified: number | boolean | null;
 };
 
-async function query<T>(db: SqlDb, sql: string, values: unknown[] = []): Promise<T> {
+export async function query<T>(db: SqlDb, sql: string, values: unknown[] = []): Promise<T> {
   const result = await db.query(sql, values);
   if (result && typeof result === 'object' && 'error' in (result as object)) {
     throw new Error(JSON.stringify((result as { error: unknown }).error));
@@ -78,7 +78,7 @@ function errorText(err: unknown): string {
   }
 }
 
-function isMissingTable(err: unknown): boolean {
+export function isMissingTable(err: unknown): boolean {
   const msg = errorText(err);
   return msg.includes("doesn't exist") || msg.includes('ER_NO_SUCH_TABLE');
 }
@@ -189,7 +189,7 @@ async function applyPersonColumnUpdates(commentsDb: SqlDb, oldId: string, email:
   }
 }
 
-function replaceInstructorId(instructors: unknown, oldId: string, email: string): { next: unknown; changed: boolean } {
+export function replaceInstructorId(instructors: unknown, oldId: string, email: string): { next: unknown; changed: boolean } {
   let value = instructors;
   if (typeof value === 'string') {
     try {
