@@ -2,7 +2,7 @@
 
 Scope: `courses-staging.kwarc.info` only (never `alea.education`). Goal: prove login via
 oauth2-proxy + keycloak and server-side JWT verification. This is a test, not the production design
-([idm-to-cdi-migration.md](idm-to-cdi-migration.md) is the target).
+([idm-to-keycloak-migration.md](idm-to-keycloak-migration.md) is the target).
 
 ## What the test does
 
@@ -47,13 +47,13 @@ issuer's JWKS, check `iss`/`aud`. Locally we fake the *infrastructure*, not the 
 
 | Area | This test | Production target |
 | --- | --- | --- |
-| Data key | `userId` = Keycloak `sub` (UUID). New `userInfo` rows are created with this id. | Email (see [idm-to-cdi-migration.md](idm-to-cdi-migration.md)), with `cdiId` lookup and `unverifiedUsers` hard gate. |
-| Existing users | Nobody matches existing IdM or email-keyed rows; everyone starts with an empty account (no ACLs, grades, comments history). | Phase 6 re-keys existing data to email. |
-| `idmId` column | `persistUserInfoFromJwt` copies the `sub` into `idmId` (id has no `@`). Wrong semantically. | `idmId` stays the old IdM id; `cdiId` is set at bind. |
-| Names / email | Names from `given_name`/`family_name`. Email is not stored, not verified, no `/collect-email` flow. | Names supplied by the user; mail-verified `@fau.de`. |
-| `NEXT_PUBLIC_CDI_AUTH` | Must stay off. The `cdi` / `unverifiedUsers` code paths are untested. | On at the switch. |
-| Fake users | Local dev only (fake `/oauth2/start`, ids `fake_xxx`). Not available on staging/prod. | Fake-login with a `fakeId` token from LMS. |
-| Email + password users | Do not work (login form, signup, reset password). | Unaffected by re-key; need a Keycloak local-account or kept path. |
+| Data key | `userId` = Keycloak `sub` (UUID). New `userInfo` rows are created with this id. | The same: `userId` = `sub`. Existing accounts are paired by verified email at first login and re-keyed (see [idm-to-keycloak-migration.md](idm-to-keycloak-migration.md)). |
+| Existing users | Nobody matches existing IdM or email-keyed rows; everyone starts with an empty account (no ACLs, grades, comments history). | Paired by verified email at first login, data re-keyed, LMP told via `set-alias`. |
+| `idmId` column | `persistUserInfoFromJwt` copies the `sub` into `idmId` (id has no `@`). Wrong semantically. | `idmId` stays the old IdM id (history and LMP alias source). Nothing writes the `sub` there. |
+| Names / email | Names from `given_name`/`family_name`. Email is not stored, not verified by ALeA, no `/collect-email` flow. | Keycloak forces and verifies the email; ALeA reads `email` / `email_verified` from the token, stores it on `userInfo`, and enforces `@fau.de` for users with an `eppn` claim. Names from the token. |
+| `NEXT_PUBLIC_CDI_AUTH` | Must stay off. The `cdi` / `unverifiedUsers` code paths are untested. | Obsolete. The flag, `cdiId` and `unverifiedUsers` are removed. |
+| Fake users | Local dev only (fake `/oauth2/start`, ids `fake_xxx`). Not available on staging/prod. | Fake users cease to exist in production. The local fake issuer stays a developer tool. |
+| Email + password users | Do not work (login form, signup, reset password). | Become Keycloak local accounts with a new password (old bcrypt hashes are never used), paired to their old row by verified email. |
 | LMP / learner model | Broken. LMP no longer gets the old `access_token` cookie. `lmp-redirect`, `gpt-redirect`, `get-cards-with-smileys` and `spec` `getUserInfo()` return defaults or fail. LMP must accept the Keycloak token (`aud` `learner-model`). | LMP verifies Keycloak tokens. |
 | Authorisation by `azp` | Not done. Any valid token for the audience is treated as a learner. Service-account tokens (doc 5.5) are not distinguished. | Authorise by `azp` / role. |
 | Public routes and users | Public routes (`/api-public/*`) cannot see the user (no header). Mixed routes (`get-comments`, ...) always return the anonymous payload. | Decide per route: move behind the gate, or read the proxy session. |
@@ -75,7 +75,7 @@ issuer's JWKS, check `iss`/`aud`. Locally we fake the *infrastructure*, not the 
 ## Infra still to be done (not in this repo)
 
 - Keycloak: add redirect URI `https://courses-staging.kwarc.info/oauth2/callback` and post-logout URI to
-  the oauth2-proxy client; check the `app-alea` audience mapper.
+  the oauth2-proxy client; add an Audience mapper per environment (staging: `app-alea-staging`; set the same value in `KEYCLOAK_AUDIENCE`).
 - oauth2-proxy / traefik: host `courses-staging.kwarc.info` with `/oauth2/` routed to the proxy and
   `/api/` protected (`write_oauth_api`). Anonymous `/api/*` must return 401, not 302.
 - Set the env vars above in the staging `.env.local`; run `update-and-build.sh`.

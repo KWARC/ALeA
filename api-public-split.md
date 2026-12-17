@@ -256,7 +256,7 @@ read by `getUserInfo`). The app's login endpoints (`/api-public/login`, `fake-lo
 `cross-domain-auth/*`) must remain open or users can never reach them. Confirm with the admin that
 the proxy's identity is consistent with the JWT that LMP issues.
 
-Note: this interacts with the in-progress identity work in `userid-uuid-migration.md`.
+Note: this interacts with the identity work in [idm-to-keycloak-migration.md](./idm-to-keycloak-migration.md).
 
 ## Verification performed
 
