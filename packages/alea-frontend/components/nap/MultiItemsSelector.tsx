@@ -20,7 +20,9 @@ export function MultiItemSelector<T>({
       disableCloseOnSelect
       getOptionLabel={(option) => option.title}
       limitTags={2}
-      value={selectedValues.map((v) => allValues.find((a) => a.value === v))}
+      value={selectedValues
+        .map((v) => allValues.find((a) => a.value === v))
+        .filter((option): option is { value: T; title: string } => option != null)}
       onChange={(e, newValue) => {
         onUpdate(newValue.map((v) => v.value));
       }}
@@ -29,9 +31,7 @@ export function MultiItemSelector<T>({
         return (
           <li key={key} {...optionProps}>
             <Checkbox checked={selected} />
-            {option.title
-              ? /*mmtHTMLToReact(option.title)*/ 'TODO ALEA4-P4'
-              : (option.value ?? 'unset').toString()}
+            {option.title || (option.value ?? 'unset').toString()}
           </li>
         );
       }}
@@ -42,7 +42,9 @@ export function MultiItemSelector<T>({
             {...getTagProps({ index })}
             label={
               option.title
-                ? /*mmtHTMLToReact(option.title)*/ 'TODO ALEA4-P4'
+                ? option.title.length > 30
+                  ? `${option.title.substring(0, 27)}…`
+                  : option.title
                 : option.value.toString().substring(0, 30)
             }
           />

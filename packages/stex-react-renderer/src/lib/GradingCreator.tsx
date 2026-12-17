@@ -50,15 +50,14 @@ function isAnswerClassApplicableToSelectedDefault(
   return true;
 }
 
-function AnswerClassTitleLabel({ title }: { title: string }) {
+function AnswerClassTitleLabel({ title }: { title?: string }) {
+  const html = (title ?? '').trim() || ' ';
   return (
     <Box
       component="span"
       sx={{ display: 'inline-block', maxWidth: '100%', verticalAlign: 'text-bottom' }}
     >
-      <SafeFTMLFragment
-        fragment={{ type: 'HtmlString', html: title.trim() || ' ', uri: undefined }}
-      />
+      <SafeFTMLFragment fragment={{ type: 'HtmlString', html, uri: undefined }} />
     </Box>
   );
 }

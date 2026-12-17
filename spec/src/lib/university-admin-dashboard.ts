@@ -32,7 +32,7 @@ export interface DeleteSingleHolidayRequest {
   dateToDelete: string;
 }
 
-const SEMESTER_BASE_URL = '/api/university-admin/semester-info';
+const SEMESTER_BASE_URL = '/api-public/university-admin/semester-info';
 
 export async function getSemesterInfo(universityId: string, instanceId: string) {
   const response = await axios.get(`${SEMESTER_BASE_URL}/get-semester-info`, {

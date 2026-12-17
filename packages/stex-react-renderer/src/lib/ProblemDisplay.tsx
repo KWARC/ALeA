@@ -194,6 +194,7 @@ export function ProblemViewer({
   onSubProblemRender,
   onUnsavedAnswerChange,
   revealSolutionOnSave = false,
+  flamsHomeworkNumber,
 }: {
   problem: FTMLProblemWithSolution;
   onResponseUpdate?: (response: FTML.ProblemResponse) => void;
@@ -206,6 +207,7 @@ export function ProblemViewer({
   onSubProblemRender?: () => void;
   onUnsavedAnswerChange?: (answerId: string, hasUnsavedChanges: boolean) => void;
   revealSolutionOnSave?: boolean;
+  flamsHomeworkNumber?: number;
 }) {
   // Use a ref so problemWrap always calls the latest renderBelowAnswerAccepter
   // even when SafeFTMLFragment caches the wrapper from the first render.
@@ -252,6 +254,7 @@ export function ProblemViewer({
                   }
                   onUnsavedAnswerChange={onUnsavedAnswerChange}
                   revealSolutionOnSave={revealSolutionOnSave}
+                  flamsHomeworkNumber={flamsHomeworkNumber}
                 ></AnswerAccepter>
               ) : null}
               {renderBelowRef.current?.(problemUri, isSubProblem)}
@@ -367,6 +370,7 @@ function AnswerAccepter({
   pointsNode,
   onUnsavedAnswerChange,
   revealSolutionOnSave,
+  flamsHomeworkNumber,
 }: {
   problemId: string;
   masterProblemId: string;
@@ -375,6 +379,7 @@ function AnswerAccepter({
   pointsNode?: ReactNode;
   onUnsavedAnswerChange?: (answerId: string, hasUnsavedChanges: boolean) => void;
   revealSolutionOnSave: boolean;
+  flamsHomeworkNumber?: number;
 }) {
   const showMasterSolution = useContext(MasterSolutionVisibilityContext);
   const previousAnswer = useContext(AnswerContext);
@@ -417,6 +422,13 @@ function AnswerAccepter({
 
   async function saveAnswer({ freeTextResponses }: { subId?: string; freeTextResponses: string }) {
     try {
+      const queryFlams = +(router.query.flamsHomeworkNumber ?? 0);
+      const flams =
+        flamsHomeworkNumber && flamsHomeworkNumber > 0
+          ? flamsHomeworkNumber
+          : Number.isFinite(queryFlams) && queryFlams > 0
+          ? queryFlams
+          : undefined;
       const accepted = await createAnswer({
         answer: freeTextResponses,
         questionId: masterProblemId ? masterProblemId : problemId,
@@ -425,6 +437,7 @@ function AnswerAccepter({
         courseId: router.query.courseId as string,
         institutionId: 'FAU',
         homeworkId: +(router.query.id ?? 0),
+        ...(flams != null ? { flamsHomeworkNumber: flams } : {}),
       });
       return accepted;
     } catch {
@@ -533,6 +546,7 @@ export function ProblemDisplay({
   hideAnswerAccepter = false,
   onUnsavedAnswerChange,
   revealSolutionOnSave = false,
+  flamsHomeworkNumber,
 }: {
   uri?: string;
   problem: FTMLProblemWithSolution | undefined;
@@ -546,6 +560,7 @@ export function ProblemDisplay({
   hideAnswerAccepter?: boolean;
   onUnsavedAnswerChange?: (answerId: string, hasUnsavedChanges: boolean) => void;
   revealSolutionOnSave?: boolean;
+  flamsHomeworkNumber?: number;
 }) {
   const { user } = useCurrentUser();
   const userId = user?.userId ?? '';
@@ -592,6 +607,7 @@ export function ProblemDisplay({
           onSubProblemRender={handleSubProblemRender}
           onUnsavedAnswerChange={onUnsavedAnswerChange}
           revealSolutionOnSave={revealSolutionOnSave}
+          flamsHomeworkNumber={flamsHomeworkNumber}
         />
         {onFreezeResponse && !isEffectivelyFrozen && (
           <Button

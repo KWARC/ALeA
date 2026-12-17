@@ -8,6 +8,7 @@ import {
   Tabs,
   Tab,
   Fade,
+  TextField,
 } from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
@@ -161,6 +162,8 @@ interface UploadContext {
   status: UploadWindowStatus;
 }
 export function UploadCheatSheetContent({
+  courseId,
+  instanceId,
   isInstructor = false,
   onUploaded,
   onClose,
@@ -182,6 +185,7 @@ export function UploadCheatSheetContent({
   const [cameraReady, setCameraReady] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [editingImageIndex, setEditingImageIndex] = useState<number | null>(null);
+  const [manualCheatsheetId, setManualCheatsheetId] = useState('');
   const [editingImagePreview, setEditingImagePreview] = useState<string>('');
   const cameraMutation = useMutation({
     mutationFn: async (facing: 'environment' | 'user') => {
@@ -231,9 +235,18 @@ export function UploadCheatSheetContent({
 
   const uploadMutation = useMutation({
     mutationFn: async () => {
+      const appendInstructorFields = (formData: FormData) => {
+        if (isInstructor && manualCheatsheetId.trim()) {
+          formData.append('cheatsheetId', manualCheatsheetId.trim());
+          formData.append('courseId', courseId);
+          formData.append('instanceId', instanceId);
+        }
+      };
+
       if (tab === 'file' && file) {
         const formData = new FormData();
         formData.append('file', file);
+        appendInstructorFields(formData);
         return await postScannedCheatSheet(formData);
       } else if (images.length > 0) {
         const pdfBlob = await imagesToPDF(images.map((img) => img.file));
@@ -242,12 +255,14 @@ export function UploadCheatSheetContent({
         });
         const formData = new FormData();
         formData.append('file', pdfFile);
+        appendInstructorFields(formData);
         return await postScannedCheatSheet(formData);
       }
     },
     onSuccess: (data: any) => {
       setFile(null);
       setImages([]);
+      setManualCheatsheetId('');
       setSuccessMsg(data?.message || 'Cheatsheet uploaded successfully!');
       if (data?.uploadContext && isInstructor) {
         setUploadContext(data.uploadContext);
@@ -255,7 +270,6 @@ export function UploadCheatSheetContent({
       onUploaded();
     },
     onError: (err: any) => {
-      if (isInstructor) return;
       const errorMessage =
         typeof err?.response?.data === 'string'
           ? err.response.data
@@ -269,6 +283,7 @@ export function UploadCheatSheetContent({
   function resetState() {
     setFile(null);
     setImages([]);
+    setManualCheatsheetId('');
     setErrorMsg('');
     setSuccessMsg('');
     setUploadContext(null);
@@ -408,6 +423,17 @@ export function UploadCheatSheetContent({
 
   return (
     <>
+      {isInstructor && (
+        <TextField
+          label="Cheatsheet ID "
+          placeholder="e.g. a1b2c3d4"
+          size="small"
+          fullWidth
+          value={manualCheatsheetId}
+          onChange={(e) => setManualCheatsheetId(e.target.value)}
+          sx={{ mt: 1, mb: 1.5 }}
+        />
+      )}
       <Tabs
         value={tab}
         onChange={(_, v) => handleTabChange(v)}

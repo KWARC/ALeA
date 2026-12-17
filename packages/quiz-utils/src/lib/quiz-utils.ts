@@ -434,6 +434,23 @@ export const DEFAULT_ANSWER_CLASSES: Readonly<AnswerClass[]> = [
     isTrait: false,
   },
   {
+    className: 'ac-default-03',
+    title: 'Empty',
+    description: 'Student has left this question entirely or mostly blank.',
+    points: 0,
+    closed: true,
+    isTrait: false,
+  },
+  {
+    className: 'ac-default-04',
+    title: 'irrelevant content',
+    description:
+      "Student's answer is not blank, but it contains no content relevant to this question.",
+    points: 0,
+    closed: true,
+    isTrait: false,
+  },
+  {
     className: 'ac-default-06',
     title: 'Correct, but...',
     description: "Student's answer is mostly correct.",
