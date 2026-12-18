@@ -1,21 +1,32 @@
-import { isUserMember } from '@alea/spec';
+import { canAccessResource } from '@alea/spec';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import ArticleIcon from '@mui/icons-material/Article';
+import MenuBookIcon from '@mui/icons-material/MenuBook';
 import QuestionAnswerIcon from '@mui/icons-material/QuestionAnswer';
 import QuizIcon from '@mui/icons-material/Quiz';
 import SlideshowIcon from '@mui/icons-material/Slideshow';
-import MenuBookIcon from '@mui/icons-material/MenuBook';
-import { Box, Button, Card, Chip, IconButton, Tooltip, Typography, SxProps, Theme } from '@mui/material';
+import {
+  Box,
+  Button,
+  Card,
+  Chip,
+  IconButton,
+  SxProps,
+  Theme,
+  Tooltip,
+  Typography,
+} from '@mui/material';
 import { NextPage } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useState } from 'react';
 import { useCurrentTermContext } from '../../contexts/CurrentTermContext';
-
 import {
+  Action,
   CourseInfo,
   PARTNERED_UNIVERSITIES,
+  ResourceName,
   UniversityDetail,
   pathToCourseHome,
   pathToCourseNotes,
@@ -201,7 +212,9 @@ const StudentHomePage: NextPage = ({
       setIsUniversityAdmin(false);
       return;
     }
-    isUserMember(`${institution.toLowerCase()}-admin`).then(setIsUniversityAdmin);
+    canAccessResource(ResourceName.UNIVERSITY_SEMESTER_DATA, Action.MUTATE, {
+      universityId: institution,
+    }).then(setIsUniversityAdmin);
   }, [institution]);
 
   if (!courses) return null;
@@ -226,7 +239,10 @@ const StudentHomePage: NextPage = ({
                 style={{ objectFit: 'contain' }}
               />
               <Box>
-                <Typography component="h1" sx={{ color: 'text.primary', fontSize: 22, fontWeight: 800 }}>
+                <Typography
+                  component="h1"
+                  sx={{ color: 'text.primary', fontSize: 22, fontWeight: 800 }}
+                >
                   {UniversityDetail[institution]?.fullName}
                 </Typography>
               </Box>
@@ -260,9 +276,7 @@ const StudentHomePage: NextPage = ({
             {Object.values(courses).filter((course) => course.isCurrent).length > 0 ? (
               Object.values(courses)
                 .filter((course) => course.isCurrent)
-                .map((c) => (
-                  <CourseThumb key={c.courseId} course={c} institutionId={institution} />
-                ))
+                .map((c) => <CourseThumb key={c.courseId} course={c} institutionId={institution} />)
             ) : (
               <EmptyStateCard
                 title={t.noActiveCourses}
