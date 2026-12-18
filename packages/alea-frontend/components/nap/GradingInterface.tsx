@@ -313,10 +313,6 @@ function buildStudentFilterOptions(
   }));
 }
 
-function studentIdsForProblemKind(gradingItems: GradingItem[], kind: ProblemKindFilter) {
-  return new Set(filterGradingItemsByProblemKind(gradingItems, kind).map((item) => item.studentId));
-}
-
 function isSameGradingItem(
   item: Pick<GradingItem, 'homeworkId' | 'questionId' | 'studentId' | 'answerId'>,
   selected?: SelectedGradingItem
@@ -470,15 +466,23 @@ function GradingItemOrganizer({
       .map((n) => ({ value: n, title: getHomeworkDisplayName(n, homeworkById) }));
   }, [gradingItems, homeworkById]);
   const allQuestions = useMemo(() => {
+    const itemsForKind = filterGradingItemsByProblemKind(gradingItems, sortAndFilterParams);
     const seen = new Map<string, GradingItem>();
-    for (const item of gradingItems) {
+    for (const item of itemsForKind) {
       if (!seen.has(item.questionId)) seen.set(item.questionId, item);
     }
     return [...seen.entries()].map(([questionId, item]) => ({
       value: questionId,
       title: formatGradingItemLabel(item, problemNumberMap, questionMap, homeworkById),
     }));
-  }, [gradingItems, questionMap, problemNumberMap, homeworkById]);
+  }, [
+    gradingItems,
+    questionMap,
+    problemNumberMap,
+    homeworkById,
+    sortAndFilterParams.showHomeworkOnly,
+    sortAndFilterParams.showPracticeOnly,
+  ]);
   const allStudentIds = useMemo(
     () =>
       buildStudentFilterOptions(gradingItems, sortAndFilterParams, studentDisplayNames),
@@ -1493,12 +1497,36 @@ export function GradingInterface({
   useEffect(() => {
     if (!isInstructorUser) return;
     setSortAndFilterParams((prev) => {
-      const validIds = studentIdsForProblemKind(gradingItems, prev);
-      const studentId = prev.multiSelectField.studentId.filter((id) => validIds.has(String(id)));
-      if (studentId.length === prev.multiSelectField.studentId.length) return prev;
+      const itemsForKind = filterGradingItemsByProblemKind(gradingItems, prev);
+      const validStudentIds = new Set(itemsForKind.map((item) => item.studentId));
+      const validQuestionIds = new Set(itemsForKind.map((item) => item.questionId));
+      const validHomeworkIds = new Set(
+        itemsForKind
+          .filter(isOfficialHomeworkItem)
+          .map((item) => item.homeworkId ?? 0)
+          .filter((id) => id > 0)
+      );
+
+      const studentId = prev.multiSelectField.studentId.filter((id) =>
+        validStudentIds.has(String(id))
+      );
+      const questionId = prev.multiSelectField.questionId.filter((id) =>
+        validQuestionIds.has(String(id))
+      );
+      const homeworkId = prev.multiSelectField.homeworkId.filter((id) =>
+        validHomeworkIds.has(Number(id))
+      );
+
+      if (
+        studentId.length === prev.multiSelectField.studentId.length &&
+        questionId.length === prev.multiSelectField.questionId.length &&
+        homeworkId.length === prev.multiSelectField.homeworkId.length
+      ) {
+        return prev;
+      }
       return {
         ...prev,
-        multiSelectField: { ...prev.multiSelectField, studentId },
+        multiSelectField: { ...prev.multiSelectField, studentId, questionId, homeworkId },
       };
     });
   }, [
