@@ -75,6 +75,15 @@ const peerShortcutButtonSx = {
   },
 };
 
+/** Keep switch + label on one unit; avoid flex-grow splitting them across the row. */
+const gradingFilterLabelSx = {
+  m: 0,
+  flex: '0 0 auto',
+  alignItems: 'center',
+  gap: 0.75,
+  '& .MuiSwitch-root': { mr: 0 },
+};
+
 interface TimedSkipEntry {
   answerId: number;
   expiresAt: number;
@@ -1818,10 +1827,25 @@ export function GradingInterface({
           </Box>
         </Box>
       )}
-      <Box sx={{ display: 'flex', gap: 2, mb: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Box
+        sx={{
+          display: 'flex',
+          gap: { xs: 1.5, sm: 2.5 },
+          mb: 2,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          ...(!isInstructorUser && {
+            maxWidth: 940,
+            width: '100%',
+            mx: 'auto',
+            boxSizing: 'border-box',
+          }),
+        }}
+      >
         {(isInstructorUser || effectiveIsPeerGrading) && (
           <>
             <FormControlLabel
+              sx={gradingFilterLabelSx}
               control={
                 <Switch
                   checked={sortAndFilterParams.showHomeworkOnly}
@@ -1832,6 +1856,7 @@ export function GradingInterface({
               label={isInstructorUser ? 'Homework Problems Only' : 'Homework problem'}
             />
             <FormControlLabel
+              sx={gradingFilterLabelSx}
               control={
                 <Switch
                   checked={sortAndFilterParams.showPracticeOnly}
@@ -1844,6 +1869,7 @@ export function GradingInterface({
           </>
         )}
         <FormControlLabel
+          sx={gradingFilterLabelSx}
           control={
             <Switch
               checked={showMasterSolution}
