@@ -85,7 +85,7 @@ export async function getSlides(
   courseId: string,
   sectionId: string
 ): Promise<{ slides: Slide[]; css: FTML.Css[] }> {
-  const response = await axios.get<GetSlidesResponse>(`${BASE_SLIDES_DATA_URL}/api/get-slides`, {
+  const response = await axios.get<GetSlidesResponse>(`${BASE_SLIDES_DATA_URL}/api-public/get-slides`, {
     params: { courseId, sectionIds: sectionId },
   });
   const sectionData = response.data[sectionId];
@@ -96,14 +96,14 @@ export async function getSlides(
 }
 
 export async function getSlideCounts(courseId: string) {
-  const response = await axios.get(`${BASE_SLIDES_DATA_URL}/api/get-slide-counts`, {
+  const response = await axios.get(`${BASE_SLIDES_DATA_URL}/api-public/get-slide-counts`, {
     params: { courseId },
   });
   return response.data as { [sectionId: string]: number };
 }
 
 export async function getSlideUriToIndexMapping(courseId: string) {
-  const response = await axios.get(`${BASE_SLIDES_DATA_URL}/api/get-slide-uri-to-index-mapping`, {
+  const response = await axios.get(`${BASE_SLIDES_DATA_URL}/api-public/get-slide-uri-to-index-mapping`, {
     params: { courseId },
   });
   return response.data as { [sectionId: string]: { [slideUri: string]: number } };
@@ -111,7 +111,7 @@ export async function getSlideUriToIndexMapping(courseId: string) {
 
 export async function getSlideDetails(courseId: string, clipId: string) {
   const resp = await axios.get(
-    `${BASE_SLIDES_DATA_URL}/api/get-slide-details/${courseId}/${clipId}`
+    `${BASE_SLIDES_DATA_URL}/api-public/get-slide-details/${courseId}/${clipId}`
   );
   return resp.data as { [timestampSec: number]: ClipMetadata };
 }

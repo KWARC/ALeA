@@ -6,7 +6,7 @@ import {
   executeAndEndSet500OnError,
   getUserIdOrSetError,
 } from '../comment-utils';
-import { getCurrentTermForCourseId } from '../get-current-term';
+import { getCurrentTermForCourseId } from '../public/get-current-term';
 import { isMemberOfAcl } from '../acl-utils/acl-common-utils';
 import { getCourseEnrollmentAcl } from '../../../components/courseHelpers';
 
@@ -174,6 +174,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     req.query.excludeAnswerIds as string | string[] | undefined
   );
 
+  const homeworkOnly = req.query.homeworkOnly === 'true';
+  const practiceOnly = req.query.practiceOnly === 'true';
+  const homeworkKindClause =
+    homeworkOnly && !practiceOnly
+      ? 'AND IFNULL(a.homeworkId, 0) > 0'
+      : practiceOnly && !homeworkOnly
+        ? 'AND IFNULL(a.homeworkId, 0) <= 0'
+        : '';
+
   const excludeClause =
     excludedAnswerIds.length > 0
       ? `HAVING MIN(a.id) NOT IN (${excludedAnswerIds.map(() => '?').join(',')})`
@@ -187,6 +196,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const candidateRows = await executeAndEndSet500OnError<AnswerGroupRow[]>(
     `SELECT
         a.homeworkId AS homeworkId,
+        MAX(a.flamsHomeworkNumber) AS flamsHomeworkNumber,
         a.questionId AS questionId,
         a.userId AS userId,
         'hidden' AS studentId,
@@ -200,6 +210,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       WHERE a.courseId = ?
         AND a.courseInstance = ?
         AND a.userId <> ?
+        ${homeworkKindClause}
         AND NOT EXISTS (
           SELECT 1
           FROM Answer ax
@@ -209,9 +220,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             AND ax.questionId = a.questionId
             AND ax.userId = a.userId
             AND IFNULL(ax.homeworkId, 0) = IFNULL(a.homeworkId, 0)
+            AND IFNULL(ax.flamsHomeworkNumber, 0) = IFNULL(a.flamsHomeworkNumber, 0)
             AND myg.checkerId = ?
         )
-      GROUP BY a.homeworkId, a.questionId, a.userId
+      GROUP BY a.homeworkId, a.flamsHomeworkNumber, a.questionId, a.userId
       ${excludeClause}
       ORDER BY MAX(a.updatedAt) ASC, MIN(a.id) ASC`,
     sqlParams,
@@ -241,9 +253,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       courseId: string;
       courseInstance: string;
       homeworkId?: number;
+      flamsHomeworkNumber?: number | null;
     }[]
   >(
-    'SELECT questionId, userId, courseId, courseInstance, homeworkId FROM Answer WHERE id = ?',
+    'SELECT questionId, userId, courseId, courseInstance, homeworkId, flamsHomeworkNumber FROM Answer WHERE id = ?',
     [gradingItem.answerId],
     res
   );
@@ -257,6 +270,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
      FROM Answer
      WHERE questionId = ? AND userId = ? AND courseId = ? AND courseInstance = ?
        AND IFNULL(homeworkId, 0) = IFNULL(?, 0)
+       AND IFNULL(flamsHomeworkNumber, 0) = IFNULL(?, 0)
      ORDER BY subProblemId`,
     [
       anchor.questionId,
@@ -264,6 +278,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       anchor.courseId,
       anchor.courseInstance,
       anchor.homeworkId ?? 0,
+      anchor.flamsHomeworkNumber ?? 0,
     ],
     res
   );

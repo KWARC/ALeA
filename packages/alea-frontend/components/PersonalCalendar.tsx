@@ -50,7 +50,7 @@ export function PersonalCalendarSection() {
     try {
       const { calendarSecret } = await createAndGetSecret();
       if (typeof calendarSecret !== 'string') throw new Error('Missing calendar code');
-      const url = new URL('/api/calendar/create-calendar', window.location.origin);
+      const url = new URL('/api-public/calendar/create-calendar', window.location.origin);
       url.searchParams.set('calendarSecret', calendarSecret);
       const link = url.toString();
       try {

@@ -4,7 +4,7 @@ import { getParamsFromUri } from '@alea/utils';
 import { FTML, injectCss } from '@flexiformal/ftml';
 import { Alert, Box, Button, Card, CardContent, Paper, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { SecInfo } from '../types';
+import { SecInfo } from '../types/index';
 import { useSlides } from '../hooks/useSlide';
 
 type SlideData = Slide & {

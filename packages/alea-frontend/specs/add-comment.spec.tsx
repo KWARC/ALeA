@@ -3,7 +3,7 @@ import addComment from '../pages/api/add-comment';
 import { createMocks } from 'node-mocks-http';
 import { executeQuery } from '../pages/api/comment-utils';
 import { Comment } from '@alea/spec';
-import { processResults } from '../pages/api/get-comments';
+import { processResults } from '../pages/api/public/get-comments';
 
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;

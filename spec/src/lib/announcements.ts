@@ -52,7 +52,7 @@ export async function getActiveAnnouncements(
   instanceId: string,
   institutionId: string
 ) {
-  const resp = await axios.get('/api/announcement/get-active-announcements', {
+  const resp = await axios.get('/api-public/announcement/get-active-announcements', {
     params: { courseId, instanceId, institutionId },
   });
 

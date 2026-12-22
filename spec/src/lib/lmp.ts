@@ -275,12 +275,12 @@ const FAKE_USER_DEFAULT_COMPETENCIES: { [id: string]: string[] } = {
 };
 
 export async function logout() {
-  await fetch('/api/logout', { method: 'POST' });
+  await fetch('/api-public/logout', { method: 'POST' });
   location.reload();
 }
 
 export async function logoutAndGetToLoginPage() {
-  await fetch('/api/logout', { method: 'POST' });
+  await fetch('/api-public/logout', { method: 'POST' });
   const redirectUrl = `/login?target=${encodeURIComponent(window.location.href)}`;
   window.location.replace(redirectUrl);
 }
@@ -318,7 +318,7 @@ export function fakeLoginUsingRedirect(
     return;
   }
   if (!name && !persona) {
-    axios.get(`/api/fake-login/${encodeURIComponent(fakeIdSuffix)}`).then(() => {
+    axios.get(`/api-public/fake-login/${encodeURIComponent(fakeIdSuffix)}`).then(() => {
       window.location.replace(returnBackUrl || '/');
     });
     return;
@@ -349,7 +349,7 @@ export async function lmpRequest(
   data?: any
 ) {
   try {
-    const resp = await axios.post(`/api/lmp-redirect`, {
+    const resp = await axios.post(`/api-public/lmp-redirect`, {
       server,
       apiUrl,
       requestType,

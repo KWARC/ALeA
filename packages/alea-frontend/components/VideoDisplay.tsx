@@ -198,7 +198,7 @@ export function VideoDisplay({
       return;
     }
     setIsLoading(true);
-    axios.get(`/api/get-fau-clip-info/${clipId}`).then((resp) => {
+    axios.get(`/api-public/get-fau-clip-info/${clipId}`).then((resp) => {
       setIsLoading(false);
       setClipDetails(resp.data);
     });

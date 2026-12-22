@@ -4,6 +4,8 @@
 const { composePlugins, withNx } = require('@nx/next');
 const { withSentryConfig } = require('@sentry/nextjs');
 
+const LOCALES = ['en', 'de'];
+
 /**
  * @type {import('@nx/next/plugins/with-nx').WithNxOptions}
  **/
@@ -14,7 +16,7 @@ const nextConfig = {
     svgr: false,
   },
   i18n: {
-    locales: ['en', 'de'],
+    locales: LOCALES,
     defaultLocale: 'en',
   },
   modularizeImports: {
@@ -45,6 +47,17 @@ const nextConfig = {
     return config;
   },
   serverExternalPackages: ['canvas', 'pdfjs-dist'],
+  // Public API routes live in `pages/api/public/**` but are served under `/api-public/**`.
+  // `/api-public/` does not start with `/api/`, so the reverse proxy can keep `/api/`
+  // behind the auth gate while leaving `/api-public/` open.
+  async rewrites() {
+    const publicApi = (prefix) => ({
+      source: `${prefix}/api-public/:path*`,
+      destination: '/api/public/:path*',
+      locale: false,
+    });
+    return [publicApi(''), ...LOCALES.map((l) => publicApi(`/${l}`))];
+  },
   experimental: {
     middlewareClientMaxBodySize: 2 * 1024 * 1024 * 1024, // 2GB
   },

@@ -78,7 +78,7 @@ export async function getCourseQuizList(
   instanceId?: string
 ): Promise<QuizStubInfo[]> {
   const params = instanceId ? { instanceId } : undefined;
-  return (await axios.get(`/api/quiz/get-course-quiz-list/${courseId}`, { params })).data;
+  return (await axios.get(`/api-public/quiz/get-course-quiz-list/${courseId}`, { params })).data;
 }
 
 export async function getPreviousQuizInfo(courseId: string, instanceId?: string) {

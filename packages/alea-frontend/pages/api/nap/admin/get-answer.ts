@@ -6,7 +6,7 @@ import {
   executeAndEndSet500OnError,
   getUserIdOrSetError,
 } from '../../comment-utils';
-import { getCurrentTermForCourseId } from '../../get-current-term';
+import { getCurrentTermForCourseId } from '../../public/get-current-term';
 
 interface AdminAnswerRow {
   subProblemId: string;

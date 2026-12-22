@@ -85,7 +85,7 @@ export function UnmatchedSegments({ segments, clipId, onSegmentSelect }: Unmatch
   } = useQuery<ClipDetails>({
     queryKey: ['clipInfo', clipId],
     queryFn: async () => {
-      const response = await axios.get(`/api/get-fau-clip-info/${clipId}`);
+      const response = await axios.get(`/api-public/get-fau-clip-info/${clipId}`);
       return response.data;
     },
     enabled: openDialog && !!clipId,

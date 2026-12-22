@@ -27,14 +27,14 @@ export async function postMaterial(data: FormData) {
 }
 
 export async function getMaterials(universityId: string, courseId: string) {
-  const resp = await axios.get('/api/course-material/get-materials', {
+  const resp = await axios.get('/api-public/course-material/get-materials', {
     params: { universityId, courseId },
   });
   return resp.data as CourseMaterial[];
 }
 
 export async function getMaterialFileById(id: string, download?: boolean) {
-  const resp = await axios.get('/api/course-material/get-material-file-by-id', {
+  const resp = await axios.get('/api-public/course-material/get-material-file-by-id', {
     params: { id, download },
     responseType: 'blob',
   });
@@ -60,5 +60,5 @@ export async function copyPrevSemMaterial(
 export function getMaterialFileUrl(id: string, download?: boolean): string {
   const params = new URLSearchParams({ id });
   if (download) params.set('download', 'true');
-  return `/api/course-material/get-material-file-by-id?${params.toString()}`;
+  return `/api-public/course-material/get-material-file-by-id?${params.toString()}`;
 }

@@ -4,7 +4,7 @@ import {
   getUserIdOrSetError,
 } from '../comment-utils';
 import { EnrolledCourseIds } from '@alea/spec';
-import { getCurrentTermForCourseId } from '../get-current-term';
+import { getCurrentTermForCourseId } from '../public/get-current-term';
 
 export default async function handler(
   req: NextApiRequest,

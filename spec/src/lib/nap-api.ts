@@ -126,6 +126,7 @@ export async function getAnswerInfo(answerId: number, courseId: string, question
 export interface GetCourseGradingItemsResponse {
   gradingItems: GradingItem[];
   homeworks: HomeworkInfo[];
+  studentDisplayNames?: Record<string, string>;
 }
 
 export async function getCourseGradingItems(courseId: string, courseInstance?: string) {
@@ -137,13 +138,16 @@ export async function getCourseGradingItems(courseId: string, courseInstance?: s
 export async function getNextGradingItem(
   courseId: string,
   courseInstance?: string,
-  excludeAnswerIds?: number[]
+  excludeAnswerIds?: number[],
+  filter?: { homeworkOnly?: boolean; practiceOnly?: boolean }
 ) {
   const response = await axios.get('/api/nap/get-next-grading-item', {
     params: {
       courseId,
       courseInstance,
       excludeAnswerIds: excludeAnswerIds?.length ? excludeAnswerIds.join(',') : undefined,
+      homeworkOnly: filter?.homeworkOnly ? 'true' : undefined,
+      practiceOnly: filter?.practiceOnly ? 'true' : undefined,
     },
   });
   return response.data as GetNextGradingItemResponse;

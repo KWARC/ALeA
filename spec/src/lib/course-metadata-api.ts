@@ -88,7 +88,7 @@ export interface LectureScheduleItem {
   cancelledDates?: string[];
 }
 
-const COURSE_METADATA_BASE_URL = '/api/course-metadata';
+const COURSE_METADATA_BASE_URL = '/api-public/course-metadata';
 
 export async function getLectureEntry(data: Pick<CourseMetadata, 'courseId' | 'instanceId'>) {
   const response = await axios.get(`${COURSE_METADATA_BASE_URL}/get-lecture`, {

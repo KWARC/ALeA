@@ -22,7 +22,7 @@ import {
   Typography,
 } from '@mui/material';
 import React, { useMemo, useState } from 'react';
-import { SecInfo } from '../../types';
+import { SecInfo } from '../../types/index';
 import { getSecInfo } from '../coverage-update';
 import { useDefiniedaInSectionAgg } from '../../hooks/useDefinedConceptsInSection';
 import { useAllCourses } from '../../hooks/useAllCourses';

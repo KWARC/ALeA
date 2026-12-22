@@ -32,7 +32,7 @@ const AuthCallbackPage: NextPage = () => {
 
         // Exchange OTP for JWT cookie
         const response = await axios.post(
-          '/api/cross-domain-auth/exchange-otp',
+          '/api-public/cross-domain-auth/exchange-otp',
           { otpToken },
           {
             withCredentials: true, // Important: receive cookies

@@ -18,7 +18,7 @@ const TARGET_DOMAIN = process.env['NEXT_PUBLIC_NON_FAU_DOMAIN'];
 const IDM_ALLOWLIST = [
   '/login',
   '/cross-domain-auth',
-  '/api/cross-domain-auth',
+  '/api-public/cross-domain-auth',
   '/logout',
   '/collect-email',
   '/verify',
@@ -32,6 +32,7 @@ export function middleware(req: NextRequest) {
   // Skip API and static
   if (
     pathname.startsWith('/api/') ||
+    pathname.startsWith('/api-public/') ||
     pathname.startsWith('/_next/') ||
     pathname.startsWith('/static/')
   ) {

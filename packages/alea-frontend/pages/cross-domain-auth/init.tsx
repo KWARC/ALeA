@@ -22,7 +22,7 @@ const CrossDomainAuthInitPage: NextPage = () => {
 
     const handleAuth = async () => {
       try {
-        const isLoggedInResponse = await axios.get('/api/is-logged-in');
+        const isLoggedInResponse = await axios.get('/api-public/is-logged-in');
         if (!isLoggedInResponse.data?.isLoggedIn) throw new Error('User is not logged in');
       } catch (err) {
         setStatus('Redirecting to IdM for login');
@@ -35,7 +35,7 @@ const CrossDomainAuthInitPage: NextPage = () => {
       try {
         // Generate OTP token
         const response = await axios.post(
-          '/api/cross-domain-auth/generate-otp',
+          '/api-public/cross-domain-auth/generate-otp',
           {},
           { headers: {}, withCredentials: true }
         );

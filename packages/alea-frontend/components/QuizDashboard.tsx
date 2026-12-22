@@ -55,7 +55,7 @@ import { RecorrectionDialog } from './RecorrectionDialog';
 import { useRouter } from 'next/router';
 import { contentToc } from '@flexiformal/ftml-backend';
 import { getSecInfo } from './coverage-update';
-import { SecInfo } from '../types';
+import { SecInfo } from '../types/index';
 import { getLectureEntry, LectureSchedule } from '@alea/spec';
 import { useRef } from 'react';
 dayjs.extend(utc);

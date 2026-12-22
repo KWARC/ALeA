@@ -8,7 +8,7 @@ import {
   ensureInstanceSyllabusDir,
   getInstanceSyllabusFilePath,
   getRecordedSyllabusDir,
-} from './get-coverage-timeline';
+} from './public/get-coverage-timeline';
 
 function backupFileName(instanceId: string) {
   return path.join(

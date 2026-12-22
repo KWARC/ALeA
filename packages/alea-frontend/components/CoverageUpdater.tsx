@@ -16,7 +16,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { LectureEntry } from '@alea/utils';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
-import { SecInfo } from '../types';
+import { SecInfo } from '../types/index';
 import { CoverageForm, FormData } from './CoverageForm';
 import { CoverageTable } from './CoverageTable';
 import VisibilityIcon from '@mui/icons-material/Visibility';

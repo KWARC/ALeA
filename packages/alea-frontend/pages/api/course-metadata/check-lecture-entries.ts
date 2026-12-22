@@ -1,6 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import fs from 'fs';
-import { getInstanceSyllabusFilePath } from '../get-coverage-timeline';
+import { getInstanceSyllabusFilePath } from '../public/get-coverage-timeline';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {

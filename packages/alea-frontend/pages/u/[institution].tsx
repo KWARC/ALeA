@@ -26,7 +26,7 @@ import {
 import Diversity3 from '@mui/icons-material/Diversity3';
 import { getLocaleObject } from '../../lang/utils';
 import MainLayout from '../../layouts/MainLayout';
-import { getAllCoursesFromDb } from '../api/get-all-courses';
+import { getAllCoursesFromDb } from '../api/public/get-all-courses';
 
 function ColoredIconButton({ children }: { children: ReactNode }) {
   return (

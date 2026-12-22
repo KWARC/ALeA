@@ -399,7 +399,7 @@ const CourseViewPage: NextPage = () => {
 
   useEffect(() => {
     if (!router.isReady || !courseId?.length) return;
-    axios.get(`/api/get-section-info/${courseId}`).then((r) => {
+    axios.get(`/api-public/get-section-info/${courseId}`).then((r) => {
       const clipIds = {};
       populateClipIds(r.data, clipIds);
       setClipIds(clipIds);

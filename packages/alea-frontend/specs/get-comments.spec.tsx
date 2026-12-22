@@ -2,7 +2,7 @@ import axios from 'axios';
 import { createMocks } from 'node-mocks-http';
 import { mockCommentData } from './add-comment.spec';
 import { addCommentFromUser } from './delete-comments.spec';
-import getComments from '../pages/api/get-comments';
+import getComments from '../pages/api/public/get-comments';
 import { executeQuery } from '../pages/api/comment-utils';
 
 jest.mock('axios');
@@ -31,7 +31,7 @@ async function setupTestData(archive: string, filepath: string) {
   );
 }
 
-describe('/api/get-comments', () => {
+describe('/api-public/get-comments', () => {
   test('only public comments for non-logged in users', async () => {
     const archive = 't1_archive';
     const filepath = 't1_filepath';

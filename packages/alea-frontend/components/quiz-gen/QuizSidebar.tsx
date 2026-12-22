@@ -15,7 +15,7 @@ import {
   getSectionNameFromIdOrUri,
   isGenerated,
 } from '../../pages/quiz-gen';
-import { SecInfo } from '../../types';
+import { SecInfo } from '../../types/index';
 import { UrlNameExtractor } from '../LoListDisplay';
 import { QuizViewMode } from './ViewModeSelector';
 

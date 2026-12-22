@@ -39,8 +39,9 @@ model Answer {
   courseId       String?   @db.VarChar(255)
   courseInstance String?   @db.VarChar(255)
   institutionId  String?   @default("FAU") @db.VarChar(255)
-  homeworkId     Int?
-  createdAt      DateTime? @default(now()) @db.Timestamp(0)
+  homeworkId          Int?
+  flamsHomeworkNumber Int?
+  createdAt           DateTime? @default(now()) @db.Timestamp(0)
   updatedAt      DateTime? @default(now()) @db.Timestamp(0)
   Grading        Grading[]
 }
@@ -512,6 +513,19 @@ model userInfo {
   studentProfile                  studentProfile?
 }
 
+/// Progress of the live IdM -> Keycloak re-key of one person (see idm-to-keycloak-migration.md).
+model userMigration {
+  oldId      String   @id @db.VarChar(255)
+  keycloakId String   @unique(map: "userMigration_keycloakId_key") @db.VarChar(255)
+  status     userMigration_status
+  attempts   Int      @default(0)
+  lastError  String?  @db.Text
+  startedAt  DateTime @default(now()) @db.Timestamp(0)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamp(0)
+
+  @@index([status], map: "userMigration_status_idx")
+}
+
 model unverifiedUsers {
   cdiId              String   @id @db.VarChar(255)
   emailAddress       String?  @unique(map: "unverifiedUsers_emailAddress_key") @db.VarChar(255)
@@ -551,6 +565,15 @@ model CheatSheetHistory {
   createdAt             DateTime?  @db.Timestamp(0)
   updatedAt             DateTime?  @default(now()) @db.Timestamp(0)
   CheatSheet            CheatSheet @relation(fields: [cheatsheetId], references: [cheatsheetId], onDelete: Cascade, map: "CheatSheetHistory_ibfk_1")
+}
+
+enum userMigration_status {
+  started
+  comments_rekeyed
+  grading_rekeyed
+  done
+  conflict
+  reversed
 }
 
 enum jobCategories_jobCategory {

@@ -54,9 +54,9 @@ import {
   CourseCard,
   PartneredUniversitiesSection,
   VollKiInfoSection,
-} from '../pages';
+} from '../pages/index';
 import { CourseThumb } from '../pages/u/[institution]';
-import { SecInfo } from '../types';
+import { SecInfo } from '../types/index';
 import { getSecInfo } from './coverage-update';
 import { calculateLectureProgress } from './CoverageTable';
 import { DEFAULT_INSTITUTION } from './StudentDashboard/types';

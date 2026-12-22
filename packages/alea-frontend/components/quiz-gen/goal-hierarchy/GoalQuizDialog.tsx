@@ -5,7 +5,7 @@ import { QuizPanel } from '../QuizPanel';
 import { FlatQuizProblem } from '../../../pages/quiz-gen';
 import { getSecInfo } from '../../coverage-update';
 import { getAllCourses, getProblemsByGoal, UserInfo } from '@alea/spec';
-import { SecInfo } from '../../../types';
+import { SecInfo } from '../../../types/index';
 import { CourseInfo } from '@alea/utils';
 import { contentToc } from '@flexiformal/ftml-backend';
 

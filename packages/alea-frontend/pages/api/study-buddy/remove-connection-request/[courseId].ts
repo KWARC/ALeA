@@ -4,7 +4,7 @@ import {
   executeAndEndSet500OnError,
   getUserIdOrSetError,
 } from '../../comment-utils';
-import { getCurrentTermForCourseId } from '../../get-current-term';
+import { getCurrentTermForCourseId } from '../../public/get-current-term';
 
 export default async function handler(
   req: NextApiRequest,

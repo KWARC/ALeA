@@ -381,7 +381,7 @@ export function DrillConfigurator({ courseId }: { courseId: string }) {
     if (!courseId) return;
     setIsLoading(true);
     axios
-      .get(`/api/get-cards-with-smileys/${courseId}`)
+      .get(`/api-public/get-cards-with-smileys/${courseId}`)
       .then((r) => {
         setIsLoading(false);
         setCourseCards(r.data);

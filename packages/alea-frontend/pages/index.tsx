@@ -22,7 +22,7 @@ import { useCurrentTermContext } from '../contexts/CurrentTermContext';
 import { getLocaleObject } from '../lang/utils';
 import MainLayout from '../layouts/MainLayout';
 import shadows from '../theme/shadows';
-import { getAllCoursesFromDb } from './api/get-all-courses';
+import { getAllCoursesFromDb } from './api/public/get-all-courses';
 
 function getInstructor(courseData: CourseInfo, currentSemester: string) {
   for (const instance of courseData.instances) {

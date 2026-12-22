@@ -11,7 +11,7 @@ import {
 } from '@mui/material';
 import { QuizProblem } from '@alea/spec';
 import { getSectionNameFromIdOrUri } from '../../pages/quiz-gen';
-import { SecInfo } from '../../types';
+import { SecInfo } from '../../types/index';
 
 interface QuizPanelHeaderProps {
   currentIdx: number;

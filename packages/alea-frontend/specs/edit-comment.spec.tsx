@@ -4,7 +4,7 @@ import editComment from '../pages/api/edit-comment';
 import { executeQuery } from '../pages/api/comment-utils';
 import { mockCommentData } from './add-comment.spec';
 import { addCommentFromUser } from './delete-comments.spec';
-import { processResults } from '../pages/api/get-comments';
+import { processResults } from '../pages/api/public/get-comments';
 
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;

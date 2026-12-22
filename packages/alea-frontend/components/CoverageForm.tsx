@@ -22,7 +22,7 @@ import {
 import { LectureEntry } from '@alea/utils';
 import dayjs from 'dayjs';
 import React, { Dispatch, SetStateAction, useEffect, useRef, useState } from 'react';
-import { SecInfo } from '../types';
+import { SecInfo } from '../types/index';
 import { isLeafSectionId, SlidePicker } from './SlideSelector';
 import { getSlides } from '@alea/spec';
 

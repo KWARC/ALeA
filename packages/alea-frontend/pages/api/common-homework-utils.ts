@@ -12,6 +12,7 @@ export function toMySQLTimestamp(value: string | Date | null | undefined) {
 
 interface PerSubProblemGradingType {
   homeworkId: number;
+  flamsHomeworkNumber?: number | null;
   questionId: string;
   studentId: string;
   answerId: number;
@@ -30,6 +31,7 @@ export async function getGradingItemsOrSetError(
   const gradingList: PerSubProblemGradingType[] = await executeAndEndSet500OnError(
     `SELECT 
             a.homeworkId AS homeworkId,
+            a.flamsHomeworkNumber AS flamsHomeworkNumber,
             a.questionId AS questionId,
             a.subProblemId AS subProblemId,
             a.userId AS studentId,
@@ -38,7 +40,7 @@ export async function getGradingItemsOrSetError(
             a.id AS answerId
         FROM Answer a LEFT JOIN Grading g ON a.id = g.answerId
         WHERE a.courseId = ? AND a.courseInstance = ?
-        GROUP BY homeworkId, questionId, subProblemId, userId, reviewType ,a.id 
+        GROUP BY a.homeworkId, a.flamsHomeworkNumber, a.questionId, a.subProblemId, a.userId, g.reviewType, a.id
         `,
     [courseId, instanceId],
     res
@@ -55,10 +57,12 @@ export async function getGradingItemsOrSetError(
     };
   } = {};
   gradingList.forEach((i) => {
-    const key = `${i.homeworkId}-${i.questionId}-${i.studentId}`;
+    const flamsKey = i.flamsHomeworkNumber ?? 0;
+    const key = `${i.homeworkId}-${flamsKey}-${i.questionId}-${i.studentId}`;
     if (!gradingItemsMap[key]) {
       gradingItemsMap[key] = {
         homeworkId: i.homeworkId,
+        flamsHomeworkNumber: i.flamsHomeworkNumber ?? undefined,
         questionId: i.questionId,
         studentId: i.studentId,
         answerId: i.answerId,

@@ -1,5 +1,5 @@
 import { Paper } from '@mui/material';
-import { LoExplorer } from '../components/lo-explorer';
+import { LoExplorer } from '../components/lo-explorer/index';
 import MainLayout from '../layouts/MainLayout';
 
 const LoExplorerPage = () => {
