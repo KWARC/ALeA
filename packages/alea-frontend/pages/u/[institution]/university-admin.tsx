@@ -106,7 +106,10 @@ export default function UniversityAdminDashboard() {
         <Box
           minHeight="100vh"
           sx={{
-            background: 'linear-gradient(135deg, #f5f7fa 0%, #e3f0ff 100%)',
+            background: (theme) =>
+              theme.palette.mode === 'dark'
+                ? theme.palette.background.default
+                : 'linear-gradient(135deg, #f5f7fa 0%, #e3f0ff 100%)',
             py: 6,
             px: { xs: 1, sm: 4 },
           }}
@@ -136,7 +139,10 @@ export default function UniversityAdminDashboard() {
         <Box
           minHeight="100vh"
           sx={{
-            background: 'linear-gradient(135deg, #f5f7fa 0%, #e3f0ff 100%)',
+            background: (theme) =>
+              theme.palette.mode === 'dark'
+                ? theme.palette.background.default
+                : 'linear-gradient(135deg, #f5f7fa 0%, #e3f0ff 100%)',
             py: 6,
             px: { xs: 1, sm: 4 },
           }}
@@ -163,7 +169,10 @@ export default function UniversityAdminDashboard() {
       <Box
         minHeight="100vh"
         sx={{
-          background: 'linear-gradient(135deg, #f5f7fa 0%, #e3f0ff 100%)',
+          background: (theme) =>
+            theme.palette.mode === 'dark'
+              ? theme.palette.background.default
+              : 'linear-gradient(135deg, #f5f7fa 0%, #e3f0ff 100%)',
           py: 6,
           px: { xs: 1, sm: 4 },
         }}
@@ -186,15 +195,32 @@ export default function UniversityAdminDashboard() {
                   p: 3,
                   mb: 3,
                   borderRadius: 3,
-                  background: '#fff3cd',
-                  border: '1px solid #ffeaa7',
+                  bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'warning.dark' : '#fff3cd'),
+                  border: (theme) =>
+                    theme.palette.mode === 'dark' ? '1px solid' : '1px solid #ffeaa7',
+                  borderColor: (theme) =>
+                    theme.palette.mode === 'dark' ? 'warning.main' : '#ffeaa7',
                 }}
               >
                 <Box textAlign="center">
-                  <Typography variant="h6" sx={{ color: '#856404', fontWeight: 600, mb: 1 }}>
+                  <Typography
+                    variant="h6"
+                    sx={{
+                      color: (theme) =>
+                        theme.palette.mode === 'dark' ? 'warning.contrastText' : '#856404',
+                      fontWeight: 600,
+                      mb: 1,
+                    }}
+                  >
                     No Semester Available
                   </Typography>
-                  <Typography variant="body1" sx={{ color: '#856404' }}>
+                  <Typography
+                    variant="body1"
+                    sx={{
+                      color: (theme) =>
+                        theme.palette.mode === 'dark' ? 'warning.contrastText' : '#856404',
+                    }}
+                  >
                     No semester is available to create semester info. Please add a new semester to
                     create semester info.
                   </Typography>

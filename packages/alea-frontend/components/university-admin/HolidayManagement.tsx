@@ -342,12 +342,12 @@ export const HolidayManagement: React.FC<HolidayManagementProps> = ({
   };
 
   return (
-    <Paper elevation={2} sx={{ p: 2, borderRadius: 3, background: '#fff' }}>
+    <Paper elevation={2} sx={{ p: 2, borderRadius: 3, bgcolor: 'background.paper' }}>
       <Typography variant="h6" gutterBottom sx={{ color: 'primary.dark', fontWeight: 600 }}>
         Holiday Management
       </Typography>
 
-      <Paper elevation={1} sx={{ p: 2, mb: 2, background: '#f9f9ff' }}>
+      <Paper elevation={1} sx={{ p: 2, mb: 2, bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.04)' : '#f9f9ff') }}>
         <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 600 }}>
           Add New Holiday
         </Typography>
@@ -410,7 +410,7 @@ export const HolidayManagement: React.FC<HolidayManagementProps> = ({
       <TableContainer>
         <Table>
           <TableHead>
-            <TableRow sx={{ background: '#e3f0ff' }}>
+            <TableRow sx={{ bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#e3f0ff') }}>
               <TableCell sx={{ fontWeight: 600 }}>Date</TableCell>
               <TableCell sx={{ fontWeight: 600 }}>Name</TableCell>
               <TableCell sx={{ fontWeight: 600 }}>Actions</TableCell>
@@ -428,8 +428,18 @@ export const HolidayManagement: React.FC<HolidayManagementProps> = ({
                 <TableRow
                   key={idx}
                   sx={{
-                    backgroundColor: idx % 2 === 0 ? '#f5f7fa' : '#e9eef6',
-                    '&:hover': { backgroundColor: '#e3f0ff' },
+                    bgcolor: (theme) =>
+                      theme.palette.mode === 'dark'
+                        ? idx % 2 === 0
+                          ? 'rgba(255, 255, 255, 0.04)'
+                          : 'background.paper'
+                        : idx % 2 === 0
+                          ? '#f5f7fa'
+                          : '#e9eef6',
+                    '&:hover': {
+                      bgcolor: (theme) =>
+                        theme.palette.mode === 'dark' ? 'action.hover' : '#e3f0ff',
+                    },
                     transition: 'background 0.2s',
                   }}
                 >
