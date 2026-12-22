@@ -1,5 +1,5 @@
 import { NextApiRequest, NextApiResponse } from 'next';
-import { checkIfGetOrSetError, executeAndEndSet500OnError } from '../comment-utils';
+import { checkIfGetOrSetError, executeAndEndSet500OnError } from '../../comment-utils';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (!checkIfGetOrSetError(req, res)) return;
@@ -24,4 +24,3 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const courseIds = result.map((row) => row.courseId);
   res.status(200).json({ courseIds });
 }
-
