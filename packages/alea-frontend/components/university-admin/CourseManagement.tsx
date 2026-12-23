@@ -1,46 +1,48 @@
+import AddIcon from '@mui/icons-material/Add';
+import DeleteIcon from '@mui/icons-material/Delete';
+import InfoIcon from '@mui/icons-material/Info';
 import {
+  Alert,
+  Autocomplete,
+  Box,
   Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
   Paper,
+  Snackbar,
+  Stack,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  Typography,
-  Box,
   TextField,
-  IconButton,
-  Alert,
-  Snackbar,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Stack,
-  Autocomplete,
   Tooltip,
+  Typography,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import DeleteIcon from '@mui/icons-material/Delete';
 import { getLocaleObject } from '../../lang/utils';
-import InfoIcon from '@mui/icons-material/Info';
-import { aclExists } from 'packages/utils/src/lib/semester-helper';
+
+import {
+  addCourseToSemester,
+  createAcl,
+  createNewCourse,
+  getCourseIdsByUniversity,
+  getCourseInfoMetadata,
+  getInstructorResourceActions,
+  getSpecificAclIds,
+  isUserMember,
+  removeCourseFromSemester,
+} from '@alea/spec';
+import { Action, getResourceId, ResourceName } from '@alea/utils';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { aclExists } from 'packages/utils/src/lib/semester-helper';
 import React, { useEffect, useState } from 'react';
 import AclDisplay from '../AclDisplay';
-import {
-  createAcl,
-  getCourseIdsByUniversity,
-  addCourseToSemester,
-  removeCourseFromSemester,
-  createNewCourse,
-  getInstructorResourceActions,
-  getCourseInfoMetadata,
-  isUserMember,
-} from '@alea/spec';
-import { ResourceName, Action, getResourceId } from '@alea/utils';
-import { useRouter } from 'next/router';
 
 interface CourseManagementProps {
   semester: string;
@@ -232,11 +234,26 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
 
   const handleCreateAcl = async (aclId: string, courseId: string) => {
     try {
+      const [updaterACLId] = await getSpecificAclIds([
+        {
+          resourceId: getResourceId(ResourceName.UNIVERSITY_SEMESTER_DATA, { universityId }),
+          actionId: Action.MUTATE,
+        },
+      ]);
+      if (!updaterACLId) {
+        setSnackbar({
+          open: true,
+          message: 'No ACL is assigned to manage semesters for this university.',
+          severity: 'error',
+        });
+        return;
+      }
+
       await createAcl({
         id: aclId,
         description: `Instructor ACL for ${aclId}`,
         isOpen: false,
-        updaterACLId: `${universityId.toLocaleLowerCase()}-admin`,
+        updaterACLId,
         memberUserIds: [],
         memberACLIds: [],
       });
