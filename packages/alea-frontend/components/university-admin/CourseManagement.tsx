@@ -269,7 +269,8 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
   const coursesNotInSemester = availableCourses.filter((c) => !courses.includes(c));
 
   return (
-    <Paper elevation={2} sx={{ mb: 4, p: 2, borderRadius: 3, background: '#fff' }}>
+    <Paper elevation={2} sx={{ mb: 4, p: 2, borderRadius: 3, bgcolor: 'background.paper' }}>
+      {' '}
       <Box sx={{ mb: 2 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
           <Typography variant="h6" sx={{ color: 'primary.dark', fontWeight: 600 }}>
@@ -366,11 +367,13 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
           </Button>
         </Box>
       </Box>
-
       <TableContainer>
         <Table>
           <TableHead>
-            <TableRow sx={{ background: '#e3f0ff' }}>
+            <TableRow
+              sx={{ bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#e3f0ff') }}
+            >
+              {' '}
               <TableCell sx={{ fontWeight: 600 }}>CourseId</TableCell>
               <TableCell sx={{ fontWeight: 600 }}>{t.instructorsLabel}</TableCell>
               <TableCell sx={{ fontWeight: 600 }}>Actions</TableCell>
@@ -394,8 +397,18 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
                 <TableRow
                   key={courseId}
                   sx={{
-                    backgroundColor: idx % 2 === 0 ? '#f5f7fa' : '#e9eef6',
-                    '&:hover': { backgroundColor: '#e3f0ff' },
+                    bgcolor: (theme) =>
+                      theme.palette.mode === 'dark'
+                        ? idx % 2 === 0
+                          ? 'rgba(255, 255, 255, 0.04)'
+                          : 'background.paper'
+                        : idx % 2 === 0
+                        ? '#f5f7fa'
+                        : '#e9eef6',
+                    '&:hover': {
+                      bgcolor: (theme) =>
+                        theme.palette.mode === 'dark' ? 'action.hover' : '#e3f0ff',
+                    },
                     transition: 'background 0.2s',
                   }}
                 >
@@ -416,7 +429,8 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
                             <Typography
                               component="span"
                               sx={{
-                                color: 'primary.main',
+                                color: (theme) =>
+                                  theme.palette.mode === 'dark' ? '#90caf9' : 'primary.main',
                                 cursor: 'pointer',
                                 '&:hover': { textDecoration: 'underline' },
                               }}
@@ -472,7 +486,6 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
           </TableBody>
         </Table>
       </TableContainer>
-
       <Dialog
         open={newCourseDialogOpen}
         onClose={() => setNewCourseDialogOpen(false)}
@@ -503,7 +516,6 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
           </Button>
         </DialogActions>
       </Dialog>
-
       <Dialog
         open={!!notesConfirmationCourseId}
         onClose={closeNotesConfirmationDialog}
@@ -540,7 +552,6 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
           </Button>
         </DialogActions>
       </Dialog>
-
       <Snackbar
         open={snackbar.open}
         autoHideDuration={6000}
