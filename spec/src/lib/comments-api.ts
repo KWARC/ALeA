@@ -165,7 +165,6 @@ export async function updateUserProfile(
   userId: string,
   firstName: string,
   lastName: string,
-  email: string,
   studyProgram: string,
   semester: string,
   languages: string
@@ -175,7 +174,6 @@ export async function updateUserProfile(
     userId,
     firstName,
     lastName,
-    email,
     studyProgram,
     semester,
     languages,
