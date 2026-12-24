@@ -48,7 +48,7 @@ run('keycloak account gate (real database)', () => {
   const query = <T>(sql: string, values?: unknown[]) => db.query<T>(sql, values);
   const cleanUp = async () => {
     await query(`DELETE FROM userMigration WHERE oldId LIKE 'kcg%'`);
-    await query(`DELETE FROM userInfo WHERE idmId LIKE 'kcg%'`);
+    await query(`DELETE FROM userInfo WHERE idmId LIKE 'kcg%' OR userId LIKE '00000000-0000-4000-b000-%'`);
   };
 
   beforeAll(async () => {

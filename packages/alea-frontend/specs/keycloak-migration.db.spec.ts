@@ -49,7 +49,7 @@ run('keycloak migration (real database)', () => {
 
   const cleanUp = async () => {
     await db.query(`DELETE FROM userMigration WHERE oldId LIKE 'kct%' OR keycloakId LIKE '00000000-0000-4000-8000-%'`);
-    await db.query(`DELETE FROM userInfo WHERE idmId LIKE 'kct%'`);
+    await db.query(`DELETE FROM userInfo WHERE idmId LIKE 'kct%' OR userId LIKE '00000000-0000-4000-8000-%'`);
   };
   const oldAccount = (verified: number) =>
     db.query('INSERT INTO userInfo (userId, idmId, email, isVerified) VALUES (?, ?, ?, ?)', [OLD, OLD, EMAIL, verified]);
@@ -68,9 +68,35 @@ run('keycloak migration (real database)', () => {
     await db.quit();
   });
 
-  test('new user', async () => {
-    expect(await migrateUser(fau(1, EMAIL), steps)).toEqual({ state: 'new' });
+  const profile = async (n: number) =>
+    (await db.query<unknown[]>('SELECT firstName, lastName, email, isVerified FROM userInfo WHERE userId=?', [sub(n)]))[0];
+
+  test('a new user gets an account from the token, once', async () => {
+    const claims = { ...fau(1, ` ${EMAIL.toUpperCase()} `), given_name: 'New', family_name: '' };
+    expect(await migrateUser(claims, steps)).toEqual({ state: 'new' });
+    expect(await profile(1)).toMatchObject({ firstName: 'New', lastName: null, email: EMAIL, isVerified: 1 });
+    expect(await migrateUser({ ...claims, given_name: 'Other', family_name: 'Name' }, steps)).toEqual({
+      state: 'ready',
+    });
+    // Stored names are kept; only the empty one is filled.
+    expect(await profile(1)).toMatchObject({ firstName: 'New', lastName: 'Name' });
     expect(calls).toEqual([]);
+  });
+
+  test('a row without an email is completed, unless another account holds it', async () => {
+    await db.query('INSERT INTO userInfo (userId) VALUES (?), (?)', [sub(1), sub(2)]);
+    expect(await migrateUser(fau(1, EMAIL), steps)).toEqual({ state: 'ready' });
+    expect(await profile(1)).toMatchObject({ email: EMAIL, isVerified: 1 });
+    expect(await migrateUser(fau(2, EMAIL), steps)).toEqual({ state: 'ready' });
+    expect(await profile(2)).toMatchObject({ email: null });
+  });
+
+  test('the stored email follows the token', async () => {
+    await migrateUser(fau(1, EMAIL), steps);
+    expect(await migrateUser(fau(1, 'kct-renamed@fau.de'), steps)).toEqual({ state: 'ready' });
+    expect(await profile(1)).toMatchObject({ email: 'kct-renamed@fau.de' });
+    // The old address is free for whoever gets it next.
+    expect(await migrateUser(fau(2, EMAIL), steps)).toEqual({ state: 'new' });
   });
 
   test('migrates once, then is a returning user', async () => {

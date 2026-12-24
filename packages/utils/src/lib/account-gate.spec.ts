@@ -24,6 +24,17 @@ describe('createAccountGate', () => {
     expect(calls).toHaveLength(1);
   });
 
+  test('checks again when the email changes', async () => {
+    const { gate, calls } = controlled();
+    const first = gate({ sub: 'a', email: 'one@x.de' });
+    await tick();
+    calls[0].answer({ state: 'ready' });
+    await first;
+    gate({ sub: 'a', email: 'two@x.de' });
+    await tick();
+    expect(calls).toHaveLength(2);
+  });
+
   test.each([
     ['busy', 503, 'ACCOUNT_MIGRATION_PENDING'],
     ['retry_later', 503, 'ACCOUNT_MIGRATION_PENDING'],

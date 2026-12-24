@@ -54,14 +54,14 @@ function limiter(limit: number) {
 
 /**
  * `check` looks at the account and migrates it if needed. Returns a function that answers `undefined` when the
- * request may go ahead. Only good answers are remembered; a blocked person is checked again on the next request,
- * so clearing the cause is enough.
+ * request may go ahead. Only good answers are remembered, and only for the same email, so that a changed email is
+ * looked at again. A blocked person is checked again on the next request, so clearing the cause is enough.
  */
 export function createAccountGate(
   check: (claims: PairingClaims) => Promise<AccountCheckResult>,
   limit = 10
 ) {
-  const cleared = new Set<string>();
+  const cleared = new Map<string, string | undefined>(); // sub -> email
   const inFlight = new Map<string, Promise<AccountBlock | undefined>>();
   const limited = limiter(limit);
 
@@ -76,7 +76,7 @@ export function createAccountGate(
     switch (result.state) {
       case 'ready':
       case 'new':
-        cleared.add(claims.sub);
+        cleared.set(claims.sub, claims.email);
         return undefined;
       case 'conflict':
         return BLOCKED;
@@ -88,7 +88,7 @@ export function createAccountGate(
   };
 
   return async (claims: PairingClaims): Promise<AccountBlock | undefined> => {
-    if (cleared.has(claims.sub)) return undefined;
+    if (cleared.has(claims.sub) && cleared.get(claims.sub) === claims.email) return undefined;
     let pending = inFlight.get(claims.sub);
     if (!pending) {
       pending = run(claims).finally(() => inFlight.delete(claims.sub));

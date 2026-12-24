@@ -38,7 +38,8 @@ run('keycloak re-key (real database)', () => {
 
   const cleanUp = async () => {
     await db.query(`DELETE FROM userMigration WHERE oldId LIKE 'kcr%'`);
-    await db.query(`DELETE FROM userInfo WHERE idmId LIKE 'kcr%'`);
+    await db.query(`DELETE FROM studentProfile WHERE name = 'kcr'`);
+    await db.query(`DELETE FROM userInfo WHERE idmId LIKE 'kcr%' OR userId LIKE '00000000-0000-4000-9000-%'`);
     await db.query(`DELETE FROM notifications WHERE header = 'kcr'`);
     await db.query(`DELETE FROM courseMetadata WHERE courseId = 'kcr-course'`);
     await grading.query(`DELETE FROM grading WHERE quizId = 'kcr'`);
@@ -91,6 +92,41 @@ run('keycloak re-key (real database)', () => {
     expect(await notificationOwners()).toEqual([sub(1), old(2)]);
     expect(await gradingOwners()).toEqual([sub(1), old(2)]);
     expect((await instructors()).map((i: { id: string }) => i.id)).toEqual([sub(1), old(2)]);
+  });
+
+  // The SQL of "My account is empty" in keycloak-support-runbook.md.
+  const recover = async () => {
+    await db.query('SET FOREIGN_KEY_CHECKS=0');
+    await db.query(`DELETE FROM userInfo WHERE userId = ? AND idmId IS NULL`, [sub(1)]);
+    await db.query(`UPDATE userInfo SET email = ?, isVerified = 1 WHERE userId = ?`, [person(1).email, old(1)]);
+    await db.query('SET FOREIGN_KEY_CHECKS=1');
+  };
+  const emptyAccount = async () => {
+    await db.query(`UPDATE userInfo SET email = 'kcr-former@fau.de' WHERE userId = ?`, [old(1)]);
+    expect(await migrateUser(person(1), steps)).toEqual({ state: 'new' });
+    await db.query(`INSERT INTO notifications (userId, header) VALUES (?, 'kcr')`, [sub(1)]);
+  };
+
+  test('support recovers an empty account; what was saved in it is kept', async () => {
+    await emptyAccount();
+    await recover();
+    expect(await migrateUser(person(1), steps)).toEqual({ state: 'ready' });
+    expect(await notificationOwners()).toEqual([sub(1), sub(1), old(2)]);
+    expect(await gradingOwners()).toEqual([sub(1), old(2)]);
+  });
+
+  test('a profile in both accounts stops the recovery until one is removed', async () => {
+    await emptyAccount();
+    const profile = (id: string) =>
+      db.query(`INSERT INTO studentProfile (userId, name, email) VALUES (?, 'kcr', 'x')`, [id]);
+    await profile(old(1));
+    await profile(sub(1));
+    await recover();
+    expect(await migrateUser(person(1), steps)).toEqual({ state: 'retry_later' });
+    expect(await notificationOwners()).toEqual([sub(1), old(1), old(2)].sort());
+    await db.query(`DELETE FROM studentProfile WHERE userId = ?`, [sub(1)]);
+    await db.query('UPDATE userMigration SET updatedAt = NOW() - INTERVAL 1 MINUTE WHERE keycloakId=?', [sub(1)]);
+    expect(await migrateUser(person(1), steps)).toEqual({ state: 'ready' });
   });
 
   test.each([

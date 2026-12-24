@@ -68,5 +68,51 @@ email in Keycloak, then **signs out and signs in again**.
 
 ## "My account is empty"
 
-Usually their Keycloak email differs from the one ALeA had stored, so nothing was paired. **There is no procedure for
-this yet.** Do not edit or delete rows by hand without deciding what happens to data already saved under the new id.
+**Accepted loss:** of 1850 old FAU accounts (24 Dec 2026), 183 have no email and 4 an unverified one. It is fine for
+these to lose access: students were told repeatedly for over two months. The procedure below is for other cases,
+such as a verified email that differs from the Keycloak one.
+
+Usually their Keycloak email differs from the one ALeA had stored (or ALeA had none), so nothing was paired and they
+got a new, empty account. Their old data is still there under the old id.
+
+**1. Find both accounts.** The new one has a UUID as `userId` (this is `<sub>`), no `idmId`, and no row in
+`userMigration`. Ask for their old FAU login name, which is the `userId` of the old account. If either account does
+not look like that, stop.
+
+```sql
+SELECT userId, idmId, firstName, lastName, email FROM userInfo
+ WHERE userId = '<old login>' OR LOWER(TRIM(email)) = '<keycloak email>';
+SELECT * FROM userMigration WHERE oldId = '<old login>' OR keycloakId = '<sub>';
+```
+
+**2. Confirm that the old account is theirs.** This hands over all of its data.
+
+**3. Remove duplicates.** These can exist only once per person. If `<sub>` has a row and the old account has one for
+the same thing, delete the `<sub>` row (tell the person first):
+
+```sql
+SELECT * FROM studentProfile WHERE userId IN ('<sub>', '<old login>');
+SELECT * FROM recruiterProfile WHERE userId IN ('<sub>', '<old login>');
+SELECT * FROM StudyBuddyUsers WHERE userId IN ('<sub>', '<old login>');
+SELECT * FROM StudyBuddyConnections WHERE senderId IN ('<sub>', '<old login>') OR receiverId IN ('<sub>', '<old login>');
+```
+
+**4. Move the email to the old account.** Run all of it in one session. The foreign key checks are off because a
+profile saved under `<sub>` still points at the row being deleted; the migration brings that id back.
+
+```sql
+SET FOREIGN_KEY_CHECKS=0;
+START TRANSACTION;
+DELETE FROM userInfo WHERE userId = '<sub>' AND idmId IS NULL;
+UPDATE userInfo SET email = '<keycloak email>', isVerified = 1 WHERE userId = '<old login>';
+COMMIT;
+SET FOREIGN_KEY_CHECKS=1;
+```
+
+**5. Restart the server immediately.** It remembers that this person was already checked.
+
+**6. Ask them to reload, then check** that their `userMigration` row says `done`. If it is stuck, `lastError` says
+why (`Duplicate entry` means step 3 was missed). If there is no row, repeat from step 1.
+
+Not yet known: whether LMP refuses the alias when the person already has learner data under the new id. If it does,
+see "Refused alias".

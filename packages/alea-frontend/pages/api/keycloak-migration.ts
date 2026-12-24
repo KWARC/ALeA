@@ -5,9 +5,10 @@
  * Imports no Prisma client on purpose: GET_LOCK belongs to ONE connection, and a pooled client may run
  * consecutive queries on different ones. Every call opens its own connection.
  */
-import { ConflictReason, EmailPolicyCode, PairingClaims } from '@alea/utils';
+import { ConflictReason, EmailPolicyCode } from '@alea/utils';
 import mysql from 'serverless-mysql';
 import { resolvePairing, Select } from './keycloak-pairing';
+import { completeAccount, createAccount, ProfileClaims } from './keycloak-provision';
 
 export interface MigrationDb {
   query<T>(sql: string, values?: unknown[]): Promise<T>;
@@ -27,7 +28,7 @@ export interface MigrationSteps {
 export type MigrationResult =
   /** Existing Keycloak account, or migrated just now. */
   | { state: 'ready' }
-  /** No account to migrate: the caller provisions one. */
+  /** A new user: there was no account to migrate, so one was created. */
   | { state: 'new' }
   /** Another request is migrating this user right now. */
   | { state: 'busy' }
@@ -65,7 +66,7 @@ type Row = {
 };
 
 export async function migrateUser(
-  claims: PairingClaims,
+  claims: ProfileClaims,
   steps: MigrationSteps,
   connect: () => MigrationDb = connectCommentsDb
 ): Promise<MigrationResult> {
@@ -88,7 +89,7 @@ export async function migrateUser(
 
 async function migrateLocked(
   db: MigrationDb,
-  claims: PairingClaims,
+  claims: ProfileClaims,
   steps: MigrationSteps
 ): Promise<MigrationResult> {
   const { sub } = claims;
@@ -105,8 +106,14 @@ async function migrateLocked(
   if (decision.kind === 'policy_violation') {
     return { state: 'policy_violation', code: decision.code };
   }
-  if (decision.kind === 'returning') return { state: 'ready' };
-  if (decision.kind === 'new') return { state: 'new' };
+  if (decision.kind === 'returning') {
+    await completeAccount(db, claims);
+    return { state: 'ready' };
+  }
+  if (decision.kind === 'new') {
+    await createAccount(db, claims);
+    return { state: 'new' };
+  }
   if (decision.kind === 'conflict') {
     if (decision.reason !== 'previous_conflict') await recordConflict(db, decision, sub);
     const isAlias = row?.lastError?.startsWith('set-alias');

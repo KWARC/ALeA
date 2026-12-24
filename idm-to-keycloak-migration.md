@@ -377,12 +377,12 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | C6 | ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
 | C7 | ✅ | Refresh the in-memory ACL membership cache for the user after `done` Done and reviewed (not called until C8). Relies on production running ONE process with the in-memory cache (confirmed 24 Dec) | |
 | C8 | ✅ | Run the migration on the first request, make parallel requests wait, block with a clear message if it fails. Done and reviewed. `set-alias` fails until C6, and the userMigration table (F9) must exist, or users are blocked | C4 |
-| C9 | ⬜ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token) | C2 |
+| C9 | ✅ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token). Done | C2 |
 | C10 | ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
 | C11 | ⏳ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2 and the "being migrated" / "needs support" screens with C8 | C2, E5 |
 | C12 | ⬜ | Frontend: login/logout use the Keycloak proxy endpoints. Remove the login, signup, reset-password pages | |
 | C13 | ⬜ | Admin and grading UIs: show name and email instead of ids, search users by name or email, store the `sub` on grants ([problems 1 and 2](#problems-and-risks)) | |
-| C14 | ⬜ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)) | |
+| C14 | ✅ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)). Done with C9 | |
 | C15 | ⛔ | Remove obsolete code, routes and schema ([What becomes obsolete](#what-becomes-obsolete)) | ⛔ Only after the permanent merge. Schema drops are a separate release |
 | C16 | ⬜ | Public routes that need the user (mixed routes) | See [problem 10](#problems-and-risks) |
 | C17 | ⏳ | **New (found while reading the code):** replace every "is this an IdM user" check that uses `idmId` or the id shape (`isFauId`, `userHasIdmAccount`) with the token's `eppn`. The job portal uses it to separate students (IdM) from recruiters (`register-recruiter`, `update-recruiter-profile`, `create-student-profile`, `check-user-registered-on-jp`). Backend and job portal done and reviewed. Still to do: `EditProfileDialog` and `packages/utils` (`isFauId`, `isFakeXxxId`). A uuid `userId` has no shape to test | C1 |
