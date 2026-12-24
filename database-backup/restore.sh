@@ -3,6 +3,8 @@
 # The current data directory is renamed, not deleted. Safe to run again if it fails part way.
 source "$(dirname "$0")/lib.sh"
 use_backup "${1:-}"
+# The database names are those the backup was taken with.
+{ read -r COMMENTS_DB && read -r GRADING_DB; } <"$BACKUP_DIR/databases"
 
 if mountpoint -q "$DATADIR"; then
   echo "$DATADIR is its own disk and cannot be moved. Nothing was changed." >&2

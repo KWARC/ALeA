@@ -3,7 +3,7 @@
 source "$(dirname "$0")/lib.sh"
 use_backup "${1:-}"
 
-db=${2:?usage: $0 <backup folder> comments|grading [new database name]}
+db=${2:?usage: $0 <backup folder> <database> [new database name]}
 target=${3:-${db}_from_dump}
 
 sql -e "CREATE DATABASE \`$target\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"

@@ -6,7 +6,8 @@ show_server
 mariadb-backup --version
 echo "Databases:"
 sql -e "SHOW DATABASES"
-echo "Other connections using comments or grading: $(writer_count)"
+require_databases
+echo "Other connections using $COMMENTS_DB or $GRADING_DB: $(writer_count)"
 echo "Size of the data directory, then free space (you need at least twice the size):"
 du -sh "$DATADIR"
 mkdir -p "$BACKUP_ROOT"

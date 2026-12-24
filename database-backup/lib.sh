@@ -7,7 +7,9 @@ umask 077 # backup files hold personal data
 BACKUP_ROOT=${BACKUP_ROOT:-/var/backups/alea}
 DATADIR=${DATADIR:-/var/lib/mysql}
 DATADIR=${DATADIR%/}
-DATABASES=(comments grading)
+# Other names (staging): sudo COMMENTS_DB=comments_staging GRADING_DB=grading_staging ./check.sh
+COMMENTS_DB=${COMMENTS_DB:-comments}
+GRADING_DB=${GRADING_DB:-grading}
 
 sql() {
   mariadb -N "$@"
@@ -17,10 +19,21 @@ show_server() {
   echo "Server: $(sql -e "SELECT CONCAT(@@hostname, ', MariaDB ', @@version, ', data in ', @@datadir)")"
 }
 
+# Without this a wrong name would make the writer check and the comparison pass on nothing.
+require_databases() {
+  local db
+  for db in "$COMMENTS_DB" "$GRADING_DB"; do
+    if [ "$(sql -e "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='$db'")" != 1 ]; then
+      echo "There is no database '$db' here. Set the names: sudo COMMENTS_DB=... GRADING_DB=... $0" >&2
+      exit 1
+    fi
+  done
+}
+
 # Connections of others that are using the ALeA databases.
 writer_count() {
   sql -e "SELECT COUNT(*) FROM information_schema.processlist
-          WHERE db IN ('comments','grading') AND id <> CONNECTION_ID()"
+          WHERE db IN ('$COMMENTS_DB','$GRADING_DB') AND id <> CONNECTION_ID()"
 }
 
 require_no_writers() {
@@ -35,7 +48,7 @@ require_no_writers() {
 # One line per table: name and checksum of its contents.
 fingerprint() {
   sql -e "SELECT CONCAT('\`', table_schema, '\`.\`', table_name, '\`') FROM information_schema.tables
-          WHERE table_schema IN ('comments','grading') AND table_type='BASE TABLE'
+          WHERE table_schema IN ('$COMMENTS_DB','$GRADING_DB') AND table_type='BASE TABLE'
           ORDER BY table_schema, table_name" |
     while read -r t; do
       sql -e "CHECKSUM TABLE $t" </dev/null
