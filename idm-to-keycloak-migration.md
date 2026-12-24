@@ -178,8 +178,8 @@ Plus the generic checks: `email` non-empty and `email_verified === true`. Otherw
   `{ "code": "EMAIL_MUST_BE_FAU", "message": "...", "correctionUrl": "<link>" }`.
   `get-user-information` returns the same, so the frontend can replace the page with a clear message and the
   link. (This takes over the job of the old `EmailCollectGuard` and `/collect-email`.)
-- **Enforce centrally** on every request, from token claims only (no database access), in the same place the
-  token is verified. A user cannot bypass it by changing the email in Keycloak after migration.
+- **Enforce centrally** on every request, from token claims only (no database access): the middleware answers
+  `/api/` calls with the 403, and token verification (`getJwtUserInfo`) treats a violating user as nobody. A user cannot bypass it by changing the email in Keycloak after migration.
 - **The correction link** is **one link for both error codes**, provided by the Keycloak owner. Until it is
   known, use the placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL=<EMAIL_CORRECTION_URL, provided by the Keycloak
   owner>`. It is configuration, not hard-coded.
@@ -326,7 +326,7 @@ blocker is named in the row). "Owner" is who has to act.
 
 | Date | Event |
 | --- | --- |
-| **27 Dec 2026** | Cutover (maintenance window, `keycloak` branch deployed) |
+| **29 Dec 2026** | Cutover (maintenance window, `keycloak` branch deployed) |
 | **6 Jan 2027** | End of the rollback window. `keycloak` is merged into `main`. Cleanup release (schema drops) after that |
 
 Code freeze for unrelated changes: until the merge on 6 Jan (start date to be confirmed).
@@ -340,7 +340,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | A1 | ✅ | Design: identity model, pairing rule, data option (live re-key), email policy | dev + product | This document |
 | A2 | ✅ | All questions Q1 to Q15 answered | product | [Decisions](#decisions-18-dec-2026) |
 | A3 | ✅ | Runbook with branch strategy and rollback | dev | [switchover](./idm-to-keycloak-switchover.md) |
-| A4 | ✅ | Dates fixed: **cutover on 27 Dec 2026**, **no rollback after 6 Jan 2027** (merge `keycloak` into `main` then) | product | See [Key dates](#key-dates) |
+| A4 | ✅ | Dates fixed: **cutover on 29 Dec 2026**, **no rollback after 6 Jan 2027** (merge `keycloak` into `main` then) | product | See [Key dates](#key-dates) |
 | A5 | ✅ | Review of these documents | dev | Done |
 
 ### B. Already done in the code
@@ -361,7 +361,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | ID | Status | Task | Depends on |
 | --- | --- | --- | --- |
 | C1 | ✅ | Switch `userId` to the token `sub` in `getUserInfo` / `getJwtUserInfo` and drop the `cdi`/`fake` branches. Done and reviewed (also removed `idm-set-email.ts` and `public/verify-email.ts`) | |
-| C2 | ⬜ | Email policy, checked centrally on every request from token claims: `EMAIL_UNVERIFIED`, `EMAIL_MUST_BE_FAU`, `EMAIL_MUST_NOT_BE_FAU`, 403 body with `correctionUrl`, no row created on violation | |
+| C2 | ✅ | Email policy, checked centrally on every request from token claims: `EMAIL_UNVERIFIED`, `EMAIL_MUST_BE_FAU`, `EMAIL_MUST_NOT_BE_FAU`, 403 body with `correctionUrl`, no row created on violation. Enforced in `middleware.ts` (all `/api/`) and in token verification; blocked screen `EmailPolicyGuard`. Done and reviewed | |
 | C3 | ⬜ | Pairing at first login: find the old row by verified email (old row must be `isVerified`), apply the checks in the [pairing rule](#pairing-rule) | C2 |
 | C4 | ⬜ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) | Migration applied |
 | C5 | ⬜ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) | C4 |
@@ -370,13 +370,13 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | C8 | ⬜ | Block with a retryable 503 and a clear message until the status is `done` | C4 |
 | C9 | ⬜ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token) | C2 |
 | C10 | ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
-| C11 | ⬜ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message | C2, E5 |
+| C11 | ⏳ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2; the "being migrated" message is left | C2, E5 |
 | C12 | ⬜ | Frontend: login/logout use the Keycloak proxy endpoints. Remove the login, signup, reset-password pages | |
 | C13 | ⬜ | Admin and grading UIs: show name and email instead of ids, search users by name or email, store the `sub` on grants ([problems 1 and 2](#problems-and-risks)) | |
 | C14 | ⬜ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)) | |
 | C15 | ⛔ | Remove obsolete code, routes and schema ([What becomes obsolete](#what-becomes-obsolete)) | ⛔ Only after the permanent merge. Schema drops are a separate release |
 | C16 | ⬜ | Public routes that need the user (mixed routes) | See [problem 10](#problems-and-risks) |
-| C17 | ⏳ | **New (found while reading the code):** replace every "is this an IdM user" check that uses `idmId` or the id shape (`isFauId`, `userHasIdmAccount`) with the token's `eppn`. The job portal uses it to separate students (IdM) from recruiters (`register-recruiter`, `update-recruiter-profile`, `create-student-profile`, `check-user-registered-on-jp`). Backend and job portal done and reviewed. Still to do: `EditProfileDialog` and `packages/utils` (`needsCampusEmailCollect`, `isFauId`, `isFakeXxxId`). A uuid `userId` has no shape to test | C1 |
+| C17 | ⏳ | **New (found while reading the code):** replace every "is this an IdM user" check that uses `idmId` or the id shape (`isFauId`, `userHasIdmAccount`) with the token's `eppn`. The job portal uses it to separate students (IdM) from recruiters (`register-recruiter`, `update-recruiter-profile`, `create-student-profile`, `check-user-registered-on-jp`). Backend and job portal done and reviewed. Still to do: `EditProfileDialog` and `packages/utils` (`isFauId`, `isFakeXxxId`). A uuid `userId` has no shape to test | C1 |
 
 ### D. Tests
 

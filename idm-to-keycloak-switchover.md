@@ -117,7 +117,7 @@ wanted. Do the schema drops last and as a separate release.
 - **Schema rule:** both branches run against the same database, so until `keycloak` is merged into `main`
   every migration must be **additive** (new tables or columns, like `userMigration`). Drops (`cdiId`,
   `unverifiedUsers`, password columns) wait for the permanent merge and are a separate release.
-- **Dates:** cutover on **27 Dec 2026**. Rollback is offered until **6 Jan 2027**, then `keycloak` is merged into
+- **Dates:** cutover on **29 Dec 2026**. Rollback is offered until **6 Jan 2027**, then `keycloak` is merged into
   `main` and there is no way back.
 
 ## Rollback
