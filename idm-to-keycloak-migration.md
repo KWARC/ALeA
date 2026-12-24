@@ -74,21 +74,21 @@ All of this runs inside one server-side function, called from `getUserInfo` the 
 
 ### Pairing rule
 
-A pair is confirmed only if **all** of these hold:
+A pair is confirmed only if **all** of these hold (implemented in `decidePairing`, `packages/utils`):
 
-1. The token passes the [email policy](#email-policy): `email_verified` is true, the email (normalised,
-   `normalizeUserEmail`) is non-empty, and the `@fau.de` rule for this user type holds.
-2. There is exactly one `userInfo` row with `email = token email` **and `isVerified = 1`**. The old verified flag
-   matters: before the switch an IdM user could type an email without proving ownership. Without this check, the
-   real owner of that address could later take over the other person's account. CSV-filled emails are treated
-   as verified today (`email-as-userid-migration.md`).
-3. That row's `userId` is not already a keycloak id, and no other `sub` is already paired to it.
-4. The old id (`idmId ?? userId`) is not already aliased to another `sub`.
+1. The token passes the [email policy](#email-policy). Checked again here, besides the middleware and token verification.
+2. A `userInfo` row has `email = token email` and is not already paired or being migrated for another `sub`.
+3. The account types match:
+   - **Password account** (non-FAU only, never `@fau.de`): pairs with a non-FAU user, **even if its email was
+     never verified** (Keycloak has verified it now).
+   - **IdM account:** pairs with a FAU IdM user, and only if `isVerified = 1`. An unverified address may have been
+     typed by someone else.
 
-A violation of 3 or 4 is **skip and support**, never an automatic merge.
+Anything else that holds the email is a **conflict**: the user is **blocked** and told to contact support. No merge,
+no empty account.
 
-Old id for the alias call: `idmId` for IdM rows, `userId` (the email) for email-password rows. Fake users do not
-exist any more, so they are never paired.
+Old id for the re-key is `userInfo.userId`. For the alias call it is `idmId` for IdM rows and `userId` for password
+rows. Fake users do not exist any more.
 
 ---
 
@@ -362,7 +362,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | --- | --- | --- | --- |
 | C1 | ✅ | Switch `userId` to the token `sub` in `getUserInfo` / `getJwtUserInfo` and drop the `cdi`/`fake` branches. Done and reviewed (also removed `idm-set-email.ts` and `public/verify-email.ts`) | |
 | C2 | ✅ | Email policy, checked centrally on every request from token claims: `EMAIL_UNVERIFIED`, `EMAIL_MUST_BE_FAU`, `EMAIL_MUST_NOT_BE_FAU`, 403 body with `correctionUrl`, no row created on violation. Enforced in `middleware.ts` (all `/api/`) and in token verification; blocked screen `EmailPolicyGuard`. Done and reviewed | |
-| C3 | ⬜ | Pairing at first login: find the old row by verified email (old row must be `isVerified`), apply the checks in the [pairing rule](#pairing-rule) | C2 |
+| C3 | ✅ | Pairing at first login: find the old row by verified email (old row must be `isVerified`), apply the checks in the [pairing rule](#pairing-rule) Done and reviewed (decision only, not called until C4) | C2 |
 | C4 | ⬜ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) | Migration applied |
 | C5 | ⬜ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) | C4 |
 | C6 | ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
