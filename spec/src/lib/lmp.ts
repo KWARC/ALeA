@@ -1,5 +1,5 @@
 import axios, { AxiosError } from 'axios';
-import { isCdiAuthEnabled, isFakeXxxSuffix } from '@alea/utils';
+import { isFakeXxxSuffix } from '@alea/utils';
 import { LoType } from './flams';
 
 export type CognitiveValueConfidence = NumericCognitiveValues;
@@ -257,9 +257,14 @@ export interface UserInfo {
   sn: string;
   fullName: string;
   issued: number;
-  /** Present when `NEXT_PUBLIC_CDI_AUTH=true`. `cdi` is not a data key. */
-  authKind?: 'cdi' | 'email' | 'fake';
-  cdiId?: string;
+  /** `email` claim of the Keycloak token (Keycloak forces and confirms it). */
+  email?: string;
+  /** `email_verified` claim. */
+  emailVerified?: boolean;
+  /** `eppn` claim: present for FAU IdM (SSO) logins only. Not an email address. */
+  eppn?: string;
+  /** True iff `eppn` is present and ends with `@fau.de` (a FAU IdM user). */
+  isFauIdm?: boolean;
 }
 
 const FAKE_USER_DEFAULT_COMPETENCIES: { [id: string]: string[] } = {
@@ -395,30 +400,17 @@ interface UserInfoLms {
 
 export function lmpResponseToUserInfo(lmpRespData: UserInfoLms): UserInfo | undefined {
   if (!lmpRespData) return undefined;
-  if (!isCdiAuthEnabled()) {
-    if (!lmpRespData.user_id) return undefined;
-    const givenName = lmpRespData.given_name ?? '';
-    const sn = lmpRespData.sn ?? '';
-    return {
-      userId: lmpRespData.user_id,
-      givenName,
-      sn,
-      fullName: `${givenName} ${sn}`.trim(),
-      issued: lmpRespData.issued ?? 0,
-    };
-  }
-  if (lmpRespData.user_id) return undefined;
-  const userId = lmpRespData.cdiId || lmpRespData.email || lmpRespData.fakeId;
-  if (!userId) return undefined;
-  const authKind = lmpRespData.cdiId ? 'cdi' : lmpRespData.email ? 'email' : 'fake';
+  // Legacy LMS `getuserinfo` response (the old IdM `user_id`). Not the Keycloak identity: the server derives
+  // the user from the token (see packages/alea-frontend/pages/api/comment-utils.ts).
+  if (!lmpRespData.user_id) return undefined;
+  const givenName = lmpRespData.given_name ?? '';
+  const sn = lmpRespData.sn ?? '';
   return {
-    userId,
-    givenName: '',
-    sn: '',
-    fullName: '',
+    userId: lmpRespData.user_id,
+    givenName,
+    sn,
+    fullName: `${givenName} ${sn}`.trim(),
     issued: lmpRespData.issued ?? 0,
-    authKind,
-    cdiId: lmpRespData.cdiId,
   };
 }
 
