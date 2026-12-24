@@ -369,7 +369,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | C4 | ✅ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) Done and reviewed (not called until C8) | Migration applied |
 | C5 | ✅ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) Done and reviewed (not called until C8). Re-key locking left as is (decided 24 Dec, see F10) | C4 |
 | C6 | ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
-| C7 | ⬜ | Refresh the in-memory ACL membership cache for the user after `done` | |
+| C7 | ✅ | Refresh the in-memory ACL membership cache for the user after `done` Done and reviewed (not called until C8). Relies on production running ONE process with the in-memory cache (confirmed 24 Dec) | |
 | C8 | ⬜ | Block with a retryable 503 and a clear message until the status is `done` | C4 |
 | C9 | ⬜ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token) | C2 |
 | C10 | ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
