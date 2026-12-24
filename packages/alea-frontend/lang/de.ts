@@ -433,20 +433,18 @@ export const de = {
     verificationEmail: 'Verifizierungs-E-Mail erfolgreich gesendet',
     somethingWentWrong: 'Etwas ist schiefgegangen. Bitte versuchen Sie es erneut.',
   },
-  collectEmail: {
-    title: 'E-Mail bestätigen',
-    bodyIdm: 'Geben Sie Ihre FAU-E-Mail (@fau.de) ein. Wir senden einen Bestätigungslink.',
-    bodyFake: 'Geben Sie eine E-Mail-Adresse ein, an die wir einen Bestätigungslink senden können.',
-    emailLabel: 'E-Mail',
-    firstNameLabel: 'Vorname',
-    lastNameLabel: 'Nachname',
-    invalidEmail: 'Geben Sie eine gültige E-Mail-Adresse ein',
-    requireFau: 'Verwenden Sie eine FAU-E-Mail-Adresse (@fau.de)',
-    submit: 'Bestätigungs-E-Mail senden',
-    resend: 'Bestätigungs-E-Mail erneut senden',
-    checkInbox:
-      'Prüfen Sie Ihren Posteingang und öffnen Sie den Bestätigungslink. Diese Seite bleibt, bis die Adresse bestätigt ist.',
-    error: 'Etwas ist schiefgegangen. Bitte versuchen Sie es erneut.',
+  emailPolicy: {
+    title: 'Bitte korrigieren Sie Ihre E-Mail-Adresse',
+    EMAIL_UNVERIFIED: 'Ihr Konto benötigt eine bestätigte E-Mail-Adresse.',
+    EMAIL_MUST_BE_FAU:
+      'Sie haben sich über das FAU Single Sign-On angemeldet. Ihre E-Mail-Adresse muss auf @fau.de enden.',
+    EMAIL_MUST_NOT_BE_FAU:
+      'Nur Konten des FAU Single Sign-On dürfen eine @fau.de-Adresse verwenden. Verwenden Sie eine andere Adresse oder melden Sie sich über das FAU Single Sign-On an.',
+    currentEmail: 'Aktuelle E-Mail-Adresse',
+    correct: 'E-Mail-Adresse korrigieren',
+    signInAgain: 'Melden Sie sich nach der Korrektur ab und wieder an.',
+    signOut: 'Abmelden',
+    support: 'Brauchen Sie Hilfe? Schreiben Sie an',
   },
   practiceProblems: {
     practiceProblems: 'Übungsaufgaben',

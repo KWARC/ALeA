@@ -457,20 +457,17 @@ export const en = {
     verificationEmail: 'Verification email sent successfully',
     somethingWentWrong: 'Something went wrong please try again',
   },
-  collectEmail: {
-    title: 'Confirm your email',
-    bodyIdm: 'Enter your FAU email (@fau.de). We will send a verification link.',
-    bodyFake: 'Enter any email we can send a verification link to.',
-    emailLabel: 'Email',
-    firstNameLabel: 'First name',
-    lastNameLabel: 'Last name',
-    invalidEmail: 'Enter a valid email address',
-    requireFau: 'Use a FAU email address (@fau.de)',
-    submit: 'Send verification email',
-    resend: 'Resend verification email',
-    checkInbox:
-      'Check your inbox and open the verification link. This page will continue when the address is verified.',
-    error: 'Something went wrong. Please try again.',
+  emailPolicy: {
+    title: 'Please correct your email address',
+    EMAIL_UNVERIFIED: 'Your account needs a verified email address.',
+    EMAIL_MUST_BE_FAU: 'You signed in with FAU single sign-on. Your email address must end in @fau.de.',
+    EMAIL_MUST_NOT_BE_FAU:
+      'Only FAU single sign-on accounts may use an @fau.de email address. Use a different address, or sign in with FAU single sign-on.',
+    currentEmail: 'Current email address',
+    correct: 'Correct my email address',
+    signInAgain: 'After correcting it, sign out and sign in again.',
+    signOut: 'Sign out',
+    support: 'Need help? Write to',
   },
   practiceProblems: {
     practiceProblems: 'Practice Problems',

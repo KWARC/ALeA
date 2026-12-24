@@ -13,7 +13,7 @@ import {
   IsLoggedInProvider,
   CourseProvider,
 } from '@alea/react-utils';
-import { EmailCollectGuard } from '../components/EmailCollectGuard';
+import { EmailPolicyGuard } from '../components/EmailPolicyGuard';
 import { useEffect, useState, useMemo } from 'react';
 import { CurrentTermProvider } from '../contexts/CurrentTermContext';
 import { ColorModeContext } from '../contexts/ColorModeContext';
@@ -156,7 +156,7 @@ function CustomApp({ Component, pageProps }: AppProps) {
                 <FTMLReadyContext.Provider value={readyToRender}>
                     <UserContextProvider>
                       <IsLoggedInProvider>
-                        <EmailCollectGuard>
+                        <EmailPolicyGuard>
                         <CourseProvider>
                           <CurrentTermProvider>
                             <div
@@ -171,7 +171,7 @@ function CustomApp({ Component, pageProps }: AppProps) {
                             </div>
                           </CurrentTermProvider>
                         </CourseProvider>
-                        </EmailCollectGuard>
+                        </EmailPolicyGuard>
                       </IsLoggedInProvider>
                     </UserContextProvider>
                 </FTMLReadyContext.Provider>

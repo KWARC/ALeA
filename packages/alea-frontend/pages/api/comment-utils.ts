@@ -1,5 +1,11 @@
 import { Comment, NotificationType, PointsGrant, UserInfo } from '@alea/spec';
-import { isFauDeEmail, isFauId, isFakeXxxId } from '@alea/utils';
+import {
+  getEmailPolicyViolation,
+  isFauDeEmail,
+  isFauId,
+  isFauIdmEppn,
+  isFakeXxxId,
+} from '@alea/utils';
 import { randomUUID } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { NextApiRequest, NextApiResponse } from 'next';
@@ -152,8 +158,7 @@ function claimsToUserInfo(payload: JWTPayload): UserInfo | undefined {
     email: typeof payload['email'] === 'string' ? (payload['email'] as string) : undefined,
     emailVerified: payload['email_verified'] === true,
     eppn,
-    // A FAU IdM user has an `eppn` that ends with @fau.de. Any other `eppn` is a non-FAU account.
-    isFauIdm: !!eppn && isFauDeEmail(eppn),
+    isFauIdm: isFauIdmEppn(eppn),
   };
 }
 
@@ -175,6 +180,9 @@ export async function getJwtUserInfo(req: NextApiRequest): Promise<UserInfo | un
       algorithms: ['RS256'],
       clockTolerance: 60,
     });
+    // Email policy: a violating user is nobody to the server, so no row is ever created for them.
+    // The middleware has already answered `/api/` calls with the reason; this also covers other routes.
+    if (getEmailPolicyViolation(payload)) return undefined;
     const info = claimsToUserInfo(payload);
     if (!info) logJwtNoSub(token); // AUTH-DEBUG-LOG
     return info;

@@ -29,6 +29,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 <p><label>given_name <input name="given_name" value="Local"></label></p>
 <p><label>family_name <input name="family_name" value="User"></label></p>
 <p><label>email <input name="email" value="local.user@example.com"></label></p>
+<p><label>eppn (set for FAU IdM, e.g. ab12cdef@fau.de) <input name="eppn"></label></p>
+<p><label><input type="checkbox" name="email_verified" value="false"> email NOT verified</label></p>
 <button type="submit">Sign in</button></form></body>`);
   }
   try {
@@ -37,6 +39,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       given_name: q('given_name'),
       family_name: q('family_name'),
       email: q('email'),
+      eppn: q('eppn')?.trim(),
+      email_verified: q('email_verified') !== 'false',
     });
   } catch (e) {
     return res.status(500).send((e as Error).message);

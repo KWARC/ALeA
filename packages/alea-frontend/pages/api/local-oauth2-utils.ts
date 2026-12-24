@@ -53,6 +53,8 @@ export interface LocalClaims {
   given_name?: string;
   family_name?: string;
   email?: string;
+  eppn?: string;
+  email_verified?: boolean;
 }
 
 export async function setLocalSession(res: NextApiResponse, claims: LocalClaims) {
@@ -71,7 +73,8 @@ export async function setLocalSession(res: NextApiResponse, claims: LocalClaims)
     family_name: family,
     name: `${given} ${family}`.trim(),
     email: claims.email ?? '',
-    email_verified: true,
+    email_verified: claims.email_verified ?? true,
+    ...(claims.eppn ? { eppn: claims.eppn } : {}),
   })
     .setProtectedHeader({ alg: 'RS256', kid: KID, typ: 'JWT' })
     .setSubject(claims.sub)
