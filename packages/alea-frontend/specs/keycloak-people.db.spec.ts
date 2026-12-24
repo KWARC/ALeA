@@ -1,4 +1,6 @@
 /**
+ * @jest-environment node
+ *
  * Finding people by name or email through the real API handlers and a REAL MySQL database. Writes and deletes rows
  * marked `kcp`, so it is skipped unless KEYCLOAK_DB_TEST=1 (see keycloak-migration.db.spec.ts).
  */

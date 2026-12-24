@@ -395,11 +395,23 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 
 | ID | Status | Task |
 | --- | --- | --- |
-| D1 | ⬜ | Unit tests: email policy (all rows of the table, `eppn` edge cases), pairing rule, state machine transitions and resume |
-| D2 | ⬜ | Concurrency test: many parallel first requests for one `sub` provision exactly once |
-| D3 | ⬜ | Failure injection: LMP unreachable after `grading_rekeyed`, crash between the comments DB and the grading DB |
-| D4 | ⬜ | Staging test with a real paired user end to end (needs a Keycloak test user whose email matches a staging `userInfo` row) |
-| D5 | ⬜ | Rehearse rollback: migrate a sample, run `reverseKeycloakMigration.ts`, compare row counts per table |
+| D1 | ✅ | Unit tests: email policy, pairing rule, state machine transitions and resume. Run `npx nx test utils`, and for the database tests (local DB only) `cd packages/alea-frontend && KEYCLOAK_DB_TEST=1 npx jest -c jest.config.ts specs/keycloak --runInBand`. Not through `nx`, which loads other database settings. CI runs no tests |
+| D2 | ✅ | Concurrency test: many parallel first requests for one `sub` provision exactly once |
+| D3 | ✅ | Failure injection: LMP unreachable after `grading_rekeyed`, crash between the comments DB and the grading DB |
+| D4 | ⬜ | Staging test with a real paired user end to end ([steps](#staging-test-d4)). Needs a Keycloak test user whose email matches a staging `userInfo` row |
+| D5 | ✅ | Rehearse rollback on a local DB: `KEYCLOAK_DB_TEST=1 npx jest -c packages/nodejs-scripts/jest.config.ts`. It refuses to run on a DB with migrations of its own. The dry run on the production snapshot ([switchover](./idm-to-keycloak-switchover.md)) is still to do |
+
+#### Staging test (D4)
+
+Until LMP's `set-alias` exists (C6), set `KEYCLOAK_SKIP_SET_ALIAS=1` on staging.
+
+1. Pick an existing staging user with comments, notes and a course role, and note their old id.
+2. Log in as them through Keycloak. Expect their comments, notes and role, and `done` in `userMigration`.
+3. Post a private comment and reload. It is still there, with edit and delete (C16).
+4. "Edit Profile": the email is read-only, and a FAU user's names are too (C17).
+5. Log in as a person with no old account. Expect a new, empty account and no `userMigration` row.
+6. Log in with an email that breaks the policy. Expect the correction message and no new `userInfo` row.
+7. With LMP ready: unset the switch, repeat 2 with another user, and check their learner data.
 
 ### E. Other teams
 

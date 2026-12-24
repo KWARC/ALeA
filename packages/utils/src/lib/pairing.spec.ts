@@ -16,6 +16,10 @@ describe('decidePairing', () => {
     expect(decide({})).toEqual({ kind: 'new' });
   });
 
+  test('an account already under the sub wins over another row with the same email', () => {
+    expect(decide({ hasOwnRow: true, emailRow: idm })).toEqual({ kind: 'returning' });
+  });
+
   test('pairs matching account types', () => {
     expect(decide({ emailRow: idm })).toEqual({ kind: 'pair', oldId: 'ab12cdef' });
     expect(decide({ claims: other, emailRow: pwd })).toEqual({ kind: 'pair', oldId: pwd.userId });

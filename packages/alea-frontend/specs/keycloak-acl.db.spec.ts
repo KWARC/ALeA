@@ -1,4 +1,6 @@
 /**
+ * @jest-environment node
+ *
  * Permissions after a migration, against a REAL MySQL database. Writes and deletes rows marked `kca`, so it is
  * skipped unless KEYCLOAK_DB_TEST=1 (see keycloak-migration.db.spec.ts).
  */

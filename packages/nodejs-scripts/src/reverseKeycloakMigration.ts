@@ -91,8 +91,8 @@ export async function reverseKeycloakMigration() {
     orphans.slice(0, 200).forEach((o) => console.log(`  ${o.userId} ${o.email ?? ''}`));
     console.log('\nNext: restart all ALeA processes (ACL cache), switch branch and proxy/env config.');
   } finally {
-    commentsDb.end();
-    gradingDb.end();
+    await commentsDb.quit();
+    await gradingDb.quit();
   }
   if (failed.length || skipped.length) process.exitCode = 1;
 }

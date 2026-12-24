@@ -1,4 +1,6 @@
 /**
+ * @jest-environment node
+ *
  * The real re-key against a REAL MySQL database. Writes and deletes rows marked `kcr`, so it is skipped unless
  * KEYCLOAK_DB_TEST=1 (see keycloak-migration.db.spec.ts).
  */
@@ -151,6 +153,75 @@ run('keycloak re-key (real database)', () => {
     expect(await notificationOwners()).toEqual([old(1), old(2)]);
     expect((await instructors())[0].id).toBe(old(1));
     expect(await column(db, `SELECT userId AS v FROM userInfo WHERE idmId='${old(1)}'`)).toEqual([old(1)]);
+  });
+
+  const endBackoff = () =>
+    db.query('UPDATE userMigration SET updatedAt = NOW() - INTERVAL 1 MINUTE WHERE keycloakId=?', [sub(1)]);
+  const state = async () =>
+    (
+      await db.query<{ status: string; lastError: string | null }[]>(
+        'SELECT status, lastError FROM userMigration WHERE keycloakId=?',
+        [sub(1)]
+      )
+    )[0];
+  const expectAllMoved = async () => {
+    expect(await notificationOwners()).toEqual([sub(1), old(2)]);
+    expect(await gradingOwners()).toEqual([sub(1), old(2)]);
+    expect((await instructors()).map((i: { id: string }) => i.id)).toEqual([sub(1), old(2)]);
+    expect(await state()).toMatchObject({ status: 'done', lastError: null });
+  };
+
+  test('LMP unreachable: the data stays moved and the migration finishes later', async () => {
+    const down: MigrationSteps = {
+      ...steps,
+      setAlias: async () => {
+        throw new Error('LMP unreachable');
+      },
+    };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await migrateUser(person(1), down)).toEqual({ state: 'retry_later' });
+      expect(await state()).toMatchObject({ status: 'grading_rekeyed', lastError: 'set-alias: LMP unreachable' });
+      await endBackoff();
+    }
+    expect(await migrateUser(person(1), steps)).toEqual({ state: 'ready' });
+    await expectAllMoved();
+  });
+
+  test('the grading DB failing after the comments DB was committed', async () => {
+    const down: MigrationSteps = {
+      ...steps,
+      rekeyGrading: async () => {
+        throw new Error('grading DB down');
+      },
+    };
+    expect(await migrateUser(person(1), down)).toEqual({ state: 'retry_later' });
+    expect(await notificationOwners()).toEqual([sub(1), old(2)]);
+    expect(await gradingOwners()).toEqual([old(1), old(2)]);
+    await endBackoff();
+    expect(await migrateUser(person(1), steps)).toEqual({ state: 'ready' });
+    await expectAllMoved();
+  });
+
+  // The connection dies right after a step's work, before its status is written: nothing later reaches the DB.
+  test.each([
+    ['the comments commit', 'comments_rekeyed', 'started'],
+    ['the grading re-key', 'grading_rekeyed', 'comments_rekeyed'],
+  ])('a crash after %s is resumed by repeating that step', async (_name, lost, leftAt) => {
+    const dying = () => {
+      const real = connectCommentsDb();
+      let dead = false;
+      return {
+        quit: () => real.quit(),
+        query: <T>(sql: string, values?: unknown[]) => {
+          dead ||= !!values?.includes(lost);
+          return dead ? Promise.reject(new Error('connection lost')) : real.query<T>(sql, values);
+        },
+      };
+    };
+    expect(await migrateUser(person(1), steps, dying)).toEqual({ state: 'retry_later' });
+    expect(await state()).toMatchObject({ status: leftAt, lastError: null });
+    expect(await migrateUser(person(1), steps)).toEqual({ state: 'ready' });
+    await expectAllMoved();
   });
 
   test('two instructors of one course migrating together', async () => {

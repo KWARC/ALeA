@@ -77,7 +77,7 @@ export async function checkKeycloakMigration() {
     problems = stuck.length + conflicts.length + mismatched.length;
     console.log(problems ? `\nPROBLEMS: ${problems}` : '\nOK: no stuck, conflict or inconsistent rows.');
   } finally {
-    db.end();
+    await db.quit();
   }
   if (problems) process.exitCode = 1;
 }

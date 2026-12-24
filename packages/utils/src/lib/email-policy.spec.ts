@@ -32,6 +32,12 @@ describe('email policy', () => {
     expect(check('jane@gmail.com', undefined, 'true')).toBe('EMAIL_UNVERIFIED');
   });
 
+  test('claims of an unexpected type are not trusted', () => {
+    const claims = { email: 'jane@fau.de', email_verified: true };
+    expect(getEmailPolicyViolation({ ...claims, eppn: ['abc@fau.de'] })).toBe('EMAIL_MUST_NOT_BE_FAU');
+    expect(getEmailPolicyViolation({ ...claims, email: ['jane@fau.de'] })).toBe('EMAIL_UNVERIFIED');
+  });
+
   test('error body carries the code and the email', () => {
     expect(emailPolicyError('EMAIL_UNVERIFIED', 'a@b.de')).toMatchObject({
       code: 'EMAIL_UNVERIFIED',

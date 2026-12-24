@@ -1,4 +1,6 @@
 /**
+ * @jest-environment node
+ *
  * Lock and status tracking of the Keycloak migration against a REAL MySQL database. It writes and deletes
  * rows with ids starting `kct`, so it is skipped unless asked for:
  *
@@ -20,6 +22,12 @@ run('keycloak migration (real database)', () => {
   let db: MigrationDb;
   const calls: string[] = [];
   let aliasResult: 'ok' | 'conflict' | 'down' = 'ok';
+  /** Name of a step that fails until reset. */
+  let failing: 'comments' | 'grading' | 'acl' | undefined;
+  const record = (step: 'comments' | 'grading' | 'acl') => {
+    calls.push(step);
+    if (failing === step) throw new Error(`${step} failed`);
+  };
   let delayMs = 0;
 
   const status = async (n: number) =>
@@ -30,12 +38,12 @@ run('keycloak migration (real database)', () => {
 
   const steps: MigrationSteps = {
     async rekeyComments(oldId, to, lockDb) {
-      calls.push('comments');
+      record('comments');
       await new Promise((r) => setTimeout(r, delayMs));
       await lockDb.query('UPDATE userInfo SET userId=? WHERE userId=?', [to, oldId]);
     },
     async rekeyGrading() {
-      calls.push('grading');
+      record('grading');
     },
     async setAlias(aliasOldId) {
       calls.push(`alias ${aliasOldId}`);
@@ -43,7 +51,7 @@ run('keycloak migration (real database)', () => {
       return aliasResult;
     },
     async refreshAcl() {
-      calls.push('acl');
+      record('acl');
     },
   };
 
@@ -61,6 +69,7 @@ run('keycloak migration (real database)', () => {
     await cleanUp();
     calls.length = 0;
     aliasResult = 'ok';
+    failing = undefined;
     delayMs = 0;
   });
   afterAll(async () => {
@@ -121,6 +130,49 @@ run('keycloak migration (real database)', () => {
     await db.query('UPDATE userMigration SET updatedAt = NOW() - INTERVAL 1 MINUTE WHERE keycloakId=?', [sub(1)]);
     expect(await migrateUser(fau(1, EMAIL), steps)).toEqual({ state: 'ready' });
     expect(calls).toEqual([`alias ${OLD}`, 'acl']);
+  });
+
+  const endBackoff = () =>
+    db.query('UPDATE userMigration SET updatedAt = NOW() - INTERVAL 1 MINUTE WHERE keycloakId=?', [sub(1)]);
+  const migrationRow = async () =>
+    (
+      await db.query<{ status: string; attempts: number; lastError: string | null }[]>(
+        'SELECT status, attempts, lastError FROM userMigration WHERE keycloakId=?',
+        [sub(1)]
+      )
+    )[0];
+  const all = ['comments', 'grading', `alias ${OLD}`, 'acl'];
+
+  test.each([
+    ['comments', 'started', 'comments re-key', all],
+    ['grading', 'comments_rekeyed', 'grading re-key', all.slice(1)],
+    // set-alias is repeated, which is why LMP must accept the same pair twice.
+    ['acl', 'grading_rekeyed', 'permission refresh', all.slice(2)],
+  ] as const)('resumes where it stopped when %s fails', async (step, stoppedAt, label, repeated) => {
+    await oldAccount(1);
+    failing = step;
+    expect(await migrateUser(fau(1, EMAIL), steps)).toEqual({ state: 'retry_later' });
+    expect(await migrationRow()).toMatchObject({
+      status: stoppedAt,
+      attempts: 1,
+      lastError: `${label}: ${step} failed`,
+    });
+    failing = undefined;
+    calls.length = 0;
+    await endBackoff();
+    expect(await migrateUser(fau(1, EMAIL), steps)).toEqual({ state: 'ready' });
+    expect(calls).toEqual(repeated);
+    expect(await migrationRow()).toMatchObject({ status: 'done', lastError: null });
+  });
+
+  test('resumes at once after the process died, as no error was recorded', async () => {
+    await oldAccount(1);
+    await db.query(`INSERT INTO userMigration (oldId, keycloakId, status) VALUES (?, ?, 'comments_rekeyed')`, [
+      OLD,
+      sub(1),
+    ]);
+    expect(await migrateUser(fau(1, EMAIL), steps)).toEqual({ state: 'ready' });
+    expect(calls).toEqual(all.slice(1));
   });
 
   test('parallel requests run the steps once', async () => {
