@@ -120,8 +120,10 @@ Make every step idempotent and keep the progress of every user in a new table
 | `comments_rekeyed` | The comments DB transaction committed. The grading DB is not rewritten yet. |
 | `grading_rekeyed` | The grading DB is rewritten too. `set-alias` is not confirmed yet (it is idempotent, so a repeat call is harmless). |
 | `done` | `set-alias` succeeded and the ACL cache is refreshed. The user is unblocked. |
-| `conflict` | The pairing rule failed at step 2 (skip and support). Not retried. |
+| `conflict` | The pairing rule failed at step 2, or LMP refused `set-alias`. Not retried; see below. |
 | `reversed` | Rolled back by `reverseKeycloakMigration.ts`. |
+
+How support clears a `conflict` (the two kinds differ): [support runbook](./keycloak-support-runbook.md).
 
 1. Take a per-user lock (MySQL `GET_LOCK('migrate:<sub>')` or a unique row).
 2. Re-check the pairing rule inside the lock. On failure write `conflict` and stop. Otherwise insert or load the
@@ -350,7 +352,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | B1 | ✅ | Verify the Keycloak JWT in ALeA (issuer, audience, JWKS) | Works on staging. Env: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION` |
 | B2 | ✅ | Split public routes into `/api-public/*` (proxy prefix scheme) | Committed locally on `main`, **not pushed** |
 | B3 | ✅ | Remove the unused concept-position feature | Committed locally |
-| B4 | ⏳ | `userMigration` table: schema and migration `20261218120000_add_user_migration` | Written, **not applied** to any database |
+| B4 | ⏳ | `userMigration` table: schema and migration `20261218120000_add_user_migration` | Written; applied to a local dev DB only |
 | B5 | ⏳ | Shared re-key `userIdRekey.ts` (direction-agnostic) | Written, **not run** |
 | B6 | ⏳ | `checkKeycloakMigration.ts` (failure report) | Written, **not run** |
 | B7 | ⏳ | `reverseKeycloakMigration.ts` (rollback, dry run by default) | Written, **not run** |
@@ -363,7 +365,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | C1 | ✅ | Switch `userId` to the token `sub` in `getUserInfo` / `getJwtUserInfo` and drop the `cdi`/`fake` branches. Done and reviewed (also removed `idm-set-email.ts` and `public/verify-email.ts`) | |
 | C2 | ✅ | Email policy, checked centrally on every request from token claims: `EMAIL_UNVERIFIED`, `EMAIL_MUST_BE_FAU`, `EMAIL_MUST_NOT_BE_FAU`, 403 body with `correctionUrl`, no row created on violation. Enforced in `middleware.ts` (all `/api/`) and in token verification; blocked screen `EmailPolicyGuard`. Done and reviewed | |
 | C3 | ✅ | Pairing at first login: find the old row by verified email (old row must be `isVerified`), apply the checks in the [pairing rule](#pairing-rule) Done and reviewed (decision only, not called until C4) | C2 |
-| C4 | ⬜ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) | Migration applied |
+| C4 | ✅ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) Done and reviewed (not called until C8) | Migration applied |
 | C5 | ⬜ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) | C4 |
 | C6 | ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
 | C7 | ⬜ | Refresh the in-memory ACL membership cache for the user after `done` | |
@@ -443,6 +445,7 @@ Everything in sections C and D can start now.
 ## Relation to other documents
 
 - [idm-to-keycloak-switchover.md](./idm-to-keycloak-switchover.md): the runbook.
+- [keycloak-support-runbook.md](./keycloak-support-runbook.md): what support does for blocked users.
 - [email-as-userid-migration.md](./email-as-userid-migration.md): done and in production. It put verified emails on
   `userInfo`, which is the pairing source here. Its "Phase 6" is superseded by this document.
 - [keycloak-test-limitations.md](./keycloak-test-limitations.md): what the staging test covered.

@@ -97,7 +97,7 @@ ALeA (this repo):
 - Run `checkKeycloakMigration.ts` regularly (`SCRIPT_NAME=checkKeycloakMigration node dist/packages/nodejs-scripts/main.js`; exit code 1 if anything is stuck or in conflict) (daily at first). It lists rows not `done` with their error,
   attempts and age, all `conflict` rows with the reason, and old accounts that have not migrated yet.
 - Retry stuck migrations (background job, or the next request of that user resumes automatically).
-- Support list: `conflict` rows, and people who report an empty account.
+- Support list: `conflict` rows, and people who report an empty account. See the [support runbook](./keycloak-support-runbook.md).
 - Watch for spikes of `EMAIL_MUST_BE_FAU` / `EMAIL_MUST_NOT_BE_FAU` (people stuck behind the policy).
 - Keep the old rows and `idmId`. Later pairing keeps working indefinitely.
 
