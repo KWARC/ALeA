@@ -145,7 +145,8 @@ saved status. A user is therefore never left half-migrated and active.
 equal to `idmId`) that have **not** yet migrated, so you can tell stragglers from failures. It only reads.
 
 The `userMigration` rows are also the reverse map for a rollback: `reverseKeycloakMigration.ts` (dry run by default)
-re-keys them back. The re-key itself (`userIdRekey.ts`) is direction-agnostic and shared. The table is added by migration
+re-keys them back. The re-key itself (`packages/utils/src/lib/user-rekey.ts`) is direction-agnostic and shared by the server and the
+rollback script. The table is added by migration
 `20261218120000_add_user_migration`. See the [rollback](./idm-to-keycloak-switchover.md#rollback) and the
 [branch strategy](./idm-to-keycloak-switchover.md#branch-strategy).
 
@@ -218,8 +219,8 @@ Remove after the cutover, in this order. Do not delete before all affected users
 - **Code and flags:** `NEXT_PUBLIC_CDI_AUTH` and `isCdiAuthEnabled()`, the `cdi` and `fake` branches in
   `getUserInfo` / `findUserInfoRowForLms`, `persistUserInfoFromJwt`, `isFauId`, `isFakeXxxId`.
 - **Scripts (`packages/nodejs-scripts/src`):** `rewriteIdmUsersFromMapping.ts`,
-  `summarizeIdmRewriteReport.ts`, `checkIdmEmailMappingCoverage.ts`. Keep `idmUserIdRewrite.ts` (the column
-  list and rewrite functions) and reuse it for the live re-key.
+  `summarizeIdmRewriteReport.ts`, `checkIdmEmailMappingCoverage.ts`. The column list for the live re-key is
+  now in `packages/utils/src/lib/user-rekey.ts`.
 - **Data:** existing `fake_*` rows are not migrated. They can be deleted after the cutover (a small script in the
   style of `wipeAnonAccounts`). The fake issuer used for **local development only** (`/oauth2/*` fake) is a
   developer tool and stays.
@@ -366,7 +367,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | C2 | ✅ | Email policy, checked centrally on every request from token claims: `EMAIL_UNVERIFIED`, `EMAIL_MUST_BE_FAU`, `EMAIL_MUST_NOT_BE_FAU`, 403 body with `correctionUrl`, no row created on violation. Enforced in `middleware.ts` (all `/api/`) and in token verification; blocked screen `EmailPolicyGuard`. Done and reviewed | |
 | C3 | ✅ | Pairing at first login: find the old row by verified email (old row must be `isVerified`), apply the checks in the [pairing rule](#pairing-rule) Done and reviewed (decision only, not called until C4) | C2 |
 | C4 | ✅ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) Done and reviewed (not called until C8) | Migration applied |
-| C5 | ⬜ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) | C4 |
+| C5 | ✅ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) Done and reviewed (not called until C8). Re-key locking left as is (decided 24 Dec, see F10) | C4 |
 | C6 | ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
 | C7 | ⬜ | Refresh the in-memory ACL membership cache for the user after `done` | |
 | C8 | ⬜ | Block with a retryable 503 and a clear message until the status is `done` | C4 |
@@ -415,6 +416,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | F7 | ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` | dev |
 | F8 | ⬜ | Push the `/api-public` split and make sure `main` and `keycloak` both contain it; merge `main` into `keycloak`; start the code freeze | dev |
 | F9 | ⬜ | Apply migration `20261218120000_add_user_migration` to production (additive, safe for `main`) | dev |
+| F10 | ⬜ | Instructors announce early, several times: sign in at least 2 days before a quiz, or you cannot take it. A first sign-in locks all of `grading` while that user is re-keyed, so first sign-ins must not pile up during a quiz | instructors |
 
 ### G. Cutover and after
 
