@@ -12,8 +12,9 @@ printf '%s\n' "$COMMENTS_DB" "$GRADING_DB" >"$BACKUP_DIR/databases"
 fingerprint >"$BACKUP_DIR/fingerprint"
 
 # Main backup: what restore.sh uses.
-mariadb-backup --backup --target-dir="$BACKUP_DIR/physical"
-mariadb-backup --prepare --target-dir="$BACKUP_DIR/physical"
+# One open file per table: the default limit of 1024 is too low for a server with many tables.
+mariadb-backup --backup --open-files-limit=65535 --target-dir="$BACKUP_DIR/physical"
+mariadb-backup --prepare --open-files-limit=65535 --target-dir="$BACKUP_DIR/physical"
 
 # Fallback: what restore-from-dump.sh uses.
 for db in "$COMMENTS_DB" "$GRADING_DB"; do
