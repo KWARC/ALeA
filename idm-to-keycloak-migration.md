@@ -134,11 +134,17 @@ How support clears a `conflict` (the two kinds differ): [support runbook](./keyc
 5. Refresh the in-memory ACL membership for this user (recompute the affected ACLs).
 6. Release the lock.
 
-**Blocking.** While the status is not `done`, every request from that `sub` gets a retryable **503** and a
-message such as "Your account is being migrated, please try again in a minute". Nothing for that user is
-read or written in the meantime. A failed step (for example LMP unreachable) keeps the user blocked: the status
-stays, `attempts` and `lastError` are updated, and the next request or a background job resumes from the
-saved status. A user is therefore never left half-migrated and active.
+**Blocking.** (decided 24 Dec) Requests that arrive while a person is being migrated **wait** for the migration and
+then run normally. If it does not succeed, the person stays blocked: the server treats them as signed out, so
+nothing of theirs is read or written. `get-user-information` (and most other routes) answer **503**
+`ACCOUNT_MIGRATION_PENDING`, or **403** `ACCOUNT_BLOCKED` for a conflict; a few routes answer a plain 403. The
+frontend shows a matching screen. A later request resumes from the saved status.
+
+This is done in the token check (`getJwtUserInfo`, via `keycloak-gate.ts`) and relies on **one** server process.
+
+**LMP must have `set-alias` at the cutover**: without it, every existing user stays blocked. For local and staging
+tests only, `KEYCLOAK_SKIP_SET_ALIAS=1` skips the call (ignored in production). A person migrated that way counts as
+`done` and is never linked in LMP, so do not use it on a database whose data must be kept.
 
 **Failure check script (written).** `packages/nodejs-scripts/src/checkKeycloakMigration.ts`, run any time. It reports: counts per status; every row not `done` with its
 `lastError`, `attempts` and age; all `conflict` rows with the reason; and old rows (`idmId` set, `userId` still
@@ -370,10 +376,10 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | C5 | ✅ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) Done and reviewed (not called until C8). Re-key locking left as is (decided 24 Dec, see F10) | C4 |
 | C6 | ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
 | C7 | ✅ | Refresh the in-memory ACL membership cache for the user after `done` Done and reviewed (not called until C8). Relies on production running ONE process with the in-memory cache (confirmed 24 Dec) | |
-| C8 | ⬜ | Block with a retryable 503 and a clear message until the status is `done` | C4 |
+| C8 | ✅ | Run the migration on the first request, make parallel requests wait, block with a clear message if it fails. Done and reviewed. `set-alias` fails until C6, and the userMigration table (F9) must exist, or users are blocked | C4 |
 | C9 | ⬜ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token) | C2 |
 | C10 | ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
-| C11 | ⏳ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2; the "being migrated" message is left | C2, E5 |
+| C11 | ⏳ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2 and the "being migrated" / "needs support" screens with C8 | C2, E5 |
 | C12 | ⬜ | Frontend: login/logout use the Keycloak proxy endpoints. Remove the login, signup, reset-password pages | |
 | C13 | ⬜ | Admin and grading UIs: show name and email instead of ids, search users by name or email, store the `sub` on grants ([problems 1 and 2](#problems-and-risks)) | |
 | C14 | ⬜ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)) | |
