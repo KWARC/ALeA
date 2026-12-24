@@ -8,3 +8,4 @@ export * from './lib/utils';
 export * from './lib/email-policy';
 export * from './lib/pairing';
 export * from './lib/user-rekey';
+export * from './lib/coalesce-runs';
