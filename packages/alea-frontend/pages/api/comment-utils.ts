@@ -1,5 +1,6 @@
 import { Comment, NotificationType, PointsGrant, UserInfo } from '@alea/spec';
 import {
+  AccountBlock,
   getEmailPolicyViolation,
   isFauDeEmail,
   isFauId,
@@ -9,6 +10,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { NextApiRequest, NextApiResponse } from 'next';
+import { checkAccount } from './keycloak-gate';
 import { logJwtConfigMissing, logJwtNoSub, logJwtVerifyFailure, logNoUserId } from './auth-debug'; // AUTH-DEBUG-LOG
 import { commentsDb } from './prisma-comments';
 
@@ -162,6 +164,19 @@ function claimsToUserInfo(payload: JWTPayload): UserInfo | undefined {
   };
 }
 
+const accountBlocks = new WeakMap<NextApiRequest, AccountBlock>();
+
+/**
+ * Sends the reason if this request's user was turned away by the account gate. Call it when there is no user.
+ */
+export function sendIfAccountBlocked(req: NextApiRequest, res: NextApiResponse): boolean {
+  const block = accountBlocks.get(req);
+  if (!block) return false;
+  if (block.status === 503) res.setHeader('Retry-After', '30');
+  res.status(block.status).send(block.body);
+  return true;
+}
+
 export async function getJwtUserInfo(req: NextApiRequest): Promise<UserInfo | undefined> {
   const token = getAccessTokenFromRequest(req);
   if (!token) return undefined;
@@ -184,7 +199,17 @@ export async function getJwtUserInfo(req: NextApiRequest): Promise<UserInfo | un
     // The middleware has already answered `/api/` calls with the reason; this also covers other routes.
     if (getEmailPolicyViolation(payload)) return undefined;
     const info = claimsToUserInfo(payload);
-    if (!info) logJwtNoSub(token); // AUTH-DEBUG-LOG
+    if (!info) {
+      logJwtNoSub(token); // AUTH-DEBUG-LOG
+      return undefined;
+    }
+    // Migrates an old account on its first request. Until that has succeeded, the user is nobody to the server,
+    // so nothing of theirs is read or written.
+    const block = await checkAccount({ ...payload, sub: info.userId });
+    if (block) {
+      accountBlocks.set(req, block);
+      return undefined;
+    }
     return info;
   } catch (err) {
     console.error('JWT verification failed:', (err as Error)?.message);
@@ -195,8 +220,7 @@ export async function getJwtUserInfo(req: NextApiRequest): Promise<UserInfo | un
 
 /**
  * The current user, from the verified Keycloak token. `userId` is the `sub` (the keycloak id) and is the
- * data key everywhere. Later migration steps add the email policy, the pairing/re-key of old accounts and
- * the blocking while a user is being migrated (see idm-to-keycloak-migration.md).
+ * data key everywhere. Undefined also while the account is not migrated (see keycloak-gate.ts).
  */
 export async function getUserInfo(req: NextApiRequest) {
   return getJwtUserInfo(req);
@@ -336,6 +360,7 @@ export async function persistUserInfoFromJwt(
 export async function getUserIdOrSetError(req, res) {
   const userId = await getUserId(req);
   if (!userId) {
+    if (sendIfAccountBlocked(req, res)) return userId;
     logNoUserId(req, 'getUserIdOrSetError'); // AUTH-DEBUG-LOG
     res.status(403).send({ message: 'Could not get userId' });
   }

@@ -433,6 +433,15 @@ export const de = {
     verificationEmail: 'Verifizierungs-E-Mail erfolgreich gesendet',
     somethingWentWrong: 'Etwas ist schiefgegangen. Bitte versuchen Sie es erneut.',
   },
+  accountBlock: {
+    pendingTitle: 'Ihr Konto wird umgezogen',
+    pending:
+      'Die Übertragung Ihrer Daten auf Ihre neue Anmeldung ist noch nicht abgeschlossen. Bitte versuchen Sie es in einer Minute erneut.',
+    blockedTitle: 'Für Ihr Konto wird Unterstützung benötigt',
+    blocked:
+      'Ihre Daten konnten nicht automatisch auf Ihre neue Anmeldung übertragen werden. Bitte schreiben Sie uns.',
+    retry: 'Erneut versuchen',
+  },
   emailPolicy: {
     title: 'Bitte korrigieren Sie Ihre E-Mail-Adresse',
     EMAIL_UNVERIFIED: 'Ihr Konto benötigt eine bestätigte E-Mail-Adresse.',

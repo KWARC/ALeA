@@ -1,6 +1,10 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { AuthProvider, UserInformation } from '@alea/spec';
-import { executeAndEndSet500OnError, getUserInfo } from './comment-utils';
+import {
+  executeAndEndSet500OnError,
+  getUserInfo,
+  sendIfAccountBlocked,
+} from './comment-utils';
 import { logNoUserId } from './auth-debug'; // AUTH-DEBUG-LOG
 
 /**
@@ -10,6 +14,7 @@ import { logNoUserId } from './auth-debug'; // AUTH-DEBUG-LOG
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const jwtInfo = await getUserInfo(req);
   if (!jwtInfo?.userId) {
+    if (sendIfAccountBlocked(req, res)) return;
     logNoUserId(req, 'get-user-information'); // AUTH-DEBUG-LOG
     return res.status(403).send({ message: 'Could not get userId' });
   }

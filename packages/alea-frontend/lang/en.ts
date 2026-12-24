@@ -457,6 +457,13 @@ export const en = {
     verificationEmail: 'Verification email sent successfully',
     somethingWentWrong: 'Something went wrong please try again',
   },
+  accountBlock: {
+    pendingTitle: 'Your account is being moved',
+    pending: 'Moving your data to your new sign-in did not finish. Please try again in a minute.',
+    blockedTitle: 'Your account needs help from support',
+    blocked: 'Your data could not be moved to your new sign-in automatically. Please write to us.',
+    retry: 'Try again',
+  },
   emailPolicy: {
     title: 'Please correct your email address',
     EMAIL_UNVERIFIED: 'Your account needs a verified email address.',
