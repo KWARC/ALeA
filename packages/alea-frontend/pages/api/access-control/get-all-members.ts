@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getCacheKey, requireCurrentUserIsAclUpdater } from '../acl-utils/acl-common-utils';
-import { checkIfGetOrSetError, executeDontEndSet500OnError } from '../comment-utils';
+import { checkIfGetOrSetError } from '../comment-utils';
+import { getPeople } from '../person-utils';
 import { CACHE_STORE } from '../acl-utils/cache-store';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -14,14 +15,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(200).send([]);
   }
 
-  const placeholders = members.map(() => '?').join(',');
-  const result: { firstName: string; lastName: string; userId: string }[] =
-    await executeDontEndSet500OnError(
-      `select firstName, lastName, userId from userInfo where userId IN (${placeholders})`,
-      members,
-      res
-    );
-  res
-    .status(200)
-    .send(result.map((c) => ({ fullName: `${c.firstName} ${c.lastName}`, userId: c.userId })));
+  const people = await getPeople(members.map(String));
+  res.status(200).send([...people.values()].map(({ userId, fullName, email }) => ({ userId, fullName, email })));
 }

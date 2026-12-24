@@ -1,12 +1,12 @@
 # Email as `userId`: challenges and migration plan
 
-Child of **[idm-to-cdi-migration.md](./idm-to-cdi-migration.md)** (IdM tokens → Cdi tokens). This document is the **pre-switch** work: bind **verified** email onto IdM-keyed `userInfo` (CSV fill **and** user collect) so production already has the email ↔ `idmId` mapping.
+Child of **[idm-to-keycloak-migration.md](./idm-to-keycloak-migration.md)** (IdM / email ids → Keycloak id). This document is the **pre-switch** work: bind **verified** email onto IdM-keyed `userInfo` (CSV fill **and** user collect) so production already has the email ↔ `idmId` mapping. In the Keycloak plan that verified email is the only **join** between an old account and a new Keycloak login, so this data is still needed.
 
-**Phase 6** (the switch: rewrite `userId` to email from **prod DB**, not CSVs) is specified **only** in the parent. This child does **not** change `userId`.
+> **Superseded (Dec 2026):** the old "Phase 6" (rewrite `userId` to **email**, in one downtime) is **no longer the plan**. The new id is the Keycloak `sub`, and accounts are paired and migrated one by one at first login. See the parent. Every mention of Phase 6, `cdiId`, `unverifiedUsers` or Cdi tokens below is historical. This child does **not** change `userId`.
 
 This document describes how the application binds people to email on `userInfo`, while **IdM JWT issuance stays unchanged** (Shibboleth / eduGAIN / LMP `getuserinfo` continue to return the existing IdM identifier).
 
-Phases 0–5 are **done and on production**. Remaining **in this child:** keep collecting/verifying email, and **fill `userInfo.email` from CSVs** onto existing rows (pre-switch fill below). Schema `cdiId` / `unverifiedUsers` and all `userId` re-keying are in the parent ([implementation phases](./idm-to-cdi-migration.md#implementation-phases)).
+Phases 0–5 are **done and on production**. Remaining **in this child:** keep collecting/verifying email, and **fill `userInfo.email` from CSVs** onto existing rows (pre-switch fill below). All `userId` re-keying is in the parent ([migration steps](./idm-to-keycloak-migration.md#migration-steps-decided-option-1)). The `cdiId` column and `unverifiedUsers` table that were added for the old plan are obsolete.
 
 Items that are not decided are listed under [Open items](#open-items).
 
@@ -246,7 +246,7 @@ Login: 3-character suffix only. Auth/LMS `fake-id` is that suffix. JWT id is `fa
 
 CSV `@fau.de` fill skips the collect page for those users (`isVerified` is set). Unmapped users still land on `/collect-email`.
 
-**Phase 6** (rewrite `userId` from this prod mapping): [idm-to-cdi-migration.md](./idm-to-cdi-migration.md).
+**Re-keying** (superseded Phase 6, now per user at first Keycloak login): [idm-to-keycloak-migration.md](./idm-to-keycloak-migration.md).
 
 ---
 

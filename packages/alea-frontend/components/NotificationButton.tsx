@@ -88,7 +88,9 @@ export function useNotificationData() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const locale = useRouter().locale || 'en';
   useEffect(() => {
-    getUserNotifications(locale).then(setNotifications);
+    getUserNotifications(locale)
+      .then(setNotifications)
+      .catch(() => setNotifications([])); // anonymous or blocked user
   }, [locale]);
 
   const allItems = [

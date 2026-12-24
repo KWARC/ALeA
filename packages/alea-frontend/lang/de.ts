@@ -49,10 +49,9 @@ export const de = {
   login: {
     alreadyLoggedIn: 'Sie sind bereits eingeloggt.',
     logout: 'Ausloggen',
-    fauLogin: 'Melden Sie sich mit dem FAU-IdM an',
-    loginWithEmail: 'Melden Sie sich über E-Mail an',
-    fakeLogin: 'Fake-Anmeldung',
-    fakeIdFormat: 'Die Fake-Id muss genau 3 Zeichen haben, z. B. abc.',
+    logIn: 'Einloggen',
+    formerPasswordUsers:
+      '**Haben Sie sich bisher mit E-Mail-Adresse und Passwort angemeldet?** Ihr altes Passwort gilt nicht mehr. Registrieren Sie sich auf der nächsten Seite mit **derselben E-Mail-Adresse wie bisher**, sonst beginnen Sie mit einem leeren Konto. Endet die Adresse auf @fau.de, verwenden Sie stattdessen den FAU-Login. Probleme beim Anmelden? Schreiben Sie an [achugh@sophize.com](mailto:achugh@sophize.com).',
     warning: 'Warnung',
     logoutWarning: 'Durch das Abmelden vom FAU IdM-Portal werden Sie hier NICHT abgemeldet.',
     notesHeader:
@@ -408,45 +407,27 @@ export const de = {
     editHomework: 'Hausaufgaben bearbeiten',
     deleteHomework: 'Hausaufgaben löschen',
   },
-  logInSystem: {
-    reset404: 'Benutzer nicht gefunden.',
-    reset409: 'Passwort-Zurücksetzungs-Token nicht festgelegt.',
-    reset400: 'Ungültiges Token',
-    reset410: 'Der Link zum Zurücksetzen des Passworts ist abgelaufen.',
-    reset200: 'Passwort erfolgreich aktualisiert.',
-    passwordConfirm: 'Passwort und Bestätigungspasswort müssen übereinstimmen',
-    passwordRegex:
-      'Das Passwort muss mindestens einen Großbuchstaben, einen Kleinbuchstaben und eine Ziffer enthalten und mindestens acht Zeichen lang sein',
-    invalidEmail: 'Ungültige E-Mail-Adresse',
-    signUpEmail: 'Melden Sie sich mit Ihrer E-Mail-Adresse bei ALᴇA an',
-    signUp: 'Registrieren',
-    alreadyAccount: 'Sie haben bereits ein Konto?',
-    logIn: 'Einloggen',
-    link: 'Verknüpfen',
-    verify200: 'E-Mail erfolgreich verifiziert.',
-    verify400: 'Ungültige Benutzer-ID oder Verifizierungstoken.',
-    signUp200: 'Benutzer erfolgreich erstellt.',
-    signUp400: 'E-Mail existiert bereits.',
-    verifcationMessage:
-      'Ihre E-Mail muss noch bestätigt werden Bestätigung. Klicken Sie auf die Schaltfläche, um den Vorgang zu starten und die Bestätigungs-E-Mail zu erhalten',
-    sendVerifcationBtn: 'Verifizierung-E-Mail senden',
-    verificationEmail: 'Verifizierungs-E-Mail erfolgreich gesendet',
-    somethingWentWrong: 'Etwas ist schiefgegangen. Bitte versuchen Sie es erneut.',
+  accountBlock: {
+    pendingTitle: 'Ihr Konto wird umgezogen',
+    pending:
+      'Die Übertragung Ihrer Daten auf Ihre neue Anmeldung ist noch nicht abgeschlossen. Bitte versuchen Sie es in einer Minute erneut.',
+    blockedTitle: 'Für Ihr Konto wird Unterstützung benötigt',
+    blocked:
+      'Ihre Daten konnten nicht automatisch auf Ihre neue Anmeldung übertragen werden. Bitte schreiben Sie uns.',
+    retry: 'Erneut versuchen',
   },
-  collectEmail: {
-    title: 'E-Mail bestätigen',
-    bodyIdm: 'Geben Sie Ihre FAU-E-Mail (@fau.de) ein. Wir senden einen Bestätigungslink.',
-    bodyFake: 'Geben Sie eine E-Mail-Adresse ein, an die wir einen Bestätigungslink senden können.',
-    emailLabel: 'E-Mail',
-    firstNameLabel: 'Vorname',
-    lastNameLabel: 'Nachname',
-    invalidEmail: 'Geben Sie eine gültige E-Mail-Adresse ein',
-    requireFau: 'Verwenden Sie eine FAU-E-Mail-Adresse (@fau.de)',
-    submit: 'Bestätigungs-E-Mail senden',
-    resend: 'Bestätigungs-E-Mail erneut senden',
-    checkInbox:
-      'Prüfen Sie Ihren Posteingang und öffnen Sie den Bestätigungslink. Diese Seite bleibt, bis die Adresse bestätigt ist.',
-    error: 'Etwas ist schiefgegangen. Bitte versuchen Sie es erneut.',
+  emailPolicy: {
+    title: 'Bitte korrigieren Sie Ihre E-Mail-Adresse',
+    EMAIL_UNVERIFIED: 'Ihr Konto benötigt eine bestätigte E-Mail-Adresse.',
+    EMAIL_MUST_BE_FAU:
+      'Sie haben sich über das FAU Single Sign-On angemeldet. Ihre E-Mail-Adresse muss auf @fau.de enden.',
+    EMAIL_MUST_NOT_BE_FAU:
+      'Nur Konten des FAU Single Sign-On dürfen eine @fau.de-Adresse verwenden. Verwenden Sie eine andere Adresse oder melden Sie sich über das FAU Single Sign-On an.',
+    currentEmail: 'Aktuelle E-Mail-Adresse',
+    correct: 'E-Mail-Adresse korrigieren',
+    signInAgain: 'Melden Sie sich nach der Korrektur ab und wieder an.',
+    signOut: 'Abmelden',
+    support: 'Brauchen Sie Hilfe? Schreiben Sie an',
   },
   practiceProblems: {
     practiceProblems: 'Übungsaufgaben',

@@ -6,6 +6,8 @@ export default {
     '^(?!.*\\.(js|jsx|ts|tsx|css|json)$)': '@nx/react/plugins/jest',
     '^.+\\.[tj]sx?$': ['babel-jest', { presets: ['@nx/next/babel'] }],
   },
+  // `jose` ships as ES modules only, so it is transformed like our own code.
+  transformIgnorePatterns: ['node_modules/(?!(\\.pnpm/)?jose[@/])'],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx'],
   coverageDirectory: '../../coverage/packages/alea-frontend',
 };

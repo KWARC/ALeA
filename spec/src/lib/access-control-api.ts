@@ -34,7 +34,7 @@ export async function getAcl(aclId: string): Promise<AccessControlList> {
 
 export async function getAclUserDetails(aclId: string) {
   const resp = await axios.get(`/api/access-control/get-acl-userdetails?id=${aclId}`);
-  return resp.data as { fullName: string; userId: string }[];
+  return resp.data as { fullName: string; userId: string; email: string }[];
 }
 
 export async function getCourseAcls(courseId: string, instanceId: string) {
@@ -46,7 +46,7 @@ export async function getCourseAcls(courseId: string, instanceId: string) {
 
 export async function getAllAclMembers(
   aclId: string
-): Promise<{ fullName: string; userId: string }[]> {
+): Promise<{ fullName: string; userId: string; email: string }[]> {
   const resp = await axios.get(`/api/access-control/get-all-members?id=${aclId}`);
   return resp.data;
 }
@@ -158,6 +158,7 @@ export type UpdateResourceAction = Omit<ResourceAction, 'createdAt' | 'updatedAt
 export interface AutocompleteUserSuggestion {
   userId: string;
   fullName: string;
+  email: string;
 }
 
 export interface AutocompleteAclSuggestion {

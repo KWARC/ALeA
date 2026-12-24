@@ -11,12 +11,13 @@ import {
   ListItemText,
   MenuItem,
   Select,
+  Link,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
 import { AuthProvider, UserProfile, getUserInformation, updateUserProfile } from '@alea/spec';
-import { isFauDeEmail, isFauId, isFakeXxxId, Language } from '@alea/utils';
+import { Language } from '@alea/utils';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { getLocaleObject } from '../../lang/utils';
@@ -35,18 +36,15 @@ export function EditProfileDialog({ open, onClose, profileData, userId, onSave }
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [hasChanges, setHasChanges] = useState(false);
-  const [isRealIdm, setIsRealIdm] = useState(false);
+  const [isFauUser, setIsFauUser] = useState(false);
+  const emailCorrectionUrl = process.env['NEXT_PUBLIC_EMAIL_CORRECTION_URL'];
 
   useEffect(() => {
     if (!open) return;
     getUserInformation()
-      .then((info) => {
-        setIsRealIdm(info.authProvider === AuthProvider.FAU_IDM && !isFakeXxxId(info.userId));
-      })
-      .catch(() => {
-        setIsRealIdm(isFauId(userId) && !isFakeXxxId(userId));
-      });
-  }, [open, userId]);
+      .then((info) => setIsFauUser(info.authProvider === AuthProvider.FAU_IDM))
+      .catch(() => undefined); // The server enforces the name lock anyway.
+  }, [open]);
 
   useEffect(() => {
     if (profileData) {
@@ -83,21 +81,12 @@ export function EditProfileDialog({ open, onClose, profileData, userId, onSave }
     }));
   };
 
-  const isFAUId = isFauId(userId);
-  const requireFauEmail = isRealIdm || (isFAUId && !isFakeXxxId(userId));
-
   const handleSubmit = async () => {
     setIsLoading(true);
     setError('');
 
     if (!userId) {
       setError('User ID is missing. Please refresh the page and try again.');
-      setIsLoading(false);
-      return;
-    }
-
-    if (requireFauEmail && !isFauDeEmail(formData.email)) {
-      setError('Use a FAU email address (@fau.de)');
       setIsLoading(false);
       return;
     }
@@ -112,7 +101,6 @@ export function EditProfileDialog({ open, onClose, profileData, userId, onSave }
         updatedProfile.userId,
         updatedProfile.firstName,
         updatedProfile.lastName,
-        updatedProfile.email,
         updatedProfile.studyProgram,
         updatedProfile.semester,
         updatedProfile.languages
@@ -168,7 +156,7 @@ export function EditProfileDialog({ open, onClose, profileData, userId, onSave }
             value={formData.firstName}
             onChange={handleChange}
             variant="outlined"
-            disabled={isFAUId}
+            disabled={isFauUser}
           />
           <TextField
             fullWidth
@@ -177,16 +165,28 @@ export function EditProfileDialog({ open, onClose, profileData, userId, onSave }
             value={formData.lastName}
             onChange={handleChange}
             variant="outlined"
-            disabled={isFAUId}
+            disabled={isFauUser}
           />
           <TextField
             fullWidth
             label={t.email}
             name="email"
             value={formData.email}
-            onChange={handleChange}
             variant="outlined"
-            helperText={requireFauEmail ? 'Must be a @fau.de address' : undefined}
+            disabled
+            helperText={
+              <>
+                Your email comes from your login account and cannot be changed here.
+                {emailCorrectionUrl && (
+                  <>
+                    {' '}
+                    <Link href={emailCorrectionUrl} target="_blank" rel="noopener">
+                      Correct it there
+                    </Link>
+                  </>
+                )}
+              </>
+            }
           />
           <TextField
             fullWidth

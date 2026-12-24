@@ -3,6 +3,7 @@
   "compilerOptions": {
     "outDir": "../../dist/out-tsc",
     "module": "es2020",
+    "esModuleInterop": true,
     "types": ["jest", "node"]
   },
   "include": [

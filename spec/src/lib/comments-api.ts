@@ -12,9 +12,9 @@ import {
   UpdateCommentStateRequest,
   UpdateQuestionStateRequest,
   UserInformation,
-  UserSignUpDetail,
 } from './comment';
 import { logoutAndGetToLoginPage } from './lmp';
+import { publicRouteRequest } from './public-route';
 
 async function commentRequest(apiUrl: string, requestType: string, data?: any) {
   try {
@@ -46,8 +46,7 @@ export async function deleteComment(commentId: number) {
 }
 
 export async function getComments(uris: string[]): Promise<Comment[]> {
-  const comments: Comment[] = await commentRequest(`/api-public/get-comments`, 'POST', { uris });
-  return comments;
+  return publicRouteRequest<Comment[]>('get-comments', { method: 'POST', data: { uris } });
 }
 
 export async function getThreadsForCourseInstance(
@@ -63,11 +62,7 @@ export async function getThreadsForCourseInstance(
 }
 
 export async function getCommentsForThread(threadId: number): Promise<Comment[]> {
-  const comments: Comment[] = await commentRequest(
-    `/api-public/get-comments-for-thread/${threadId}`,
-    'GET'
-  );
-  return comments;
+  return publicRouteRequest<Comment[]>(`get-comments-for-thread/${threadId}`);
 }
 
 export async function updateCommentState(
@@ -106,12 +101,10 @@ export async function getCourseInstanceThreads(
   courseTerm: string,
   institutionId: string
 ): Promise<Comment[]> {
-  const comments: Comment[] = await commentRequest(`/api-public/get-course-instance-threads`, 'POST', {
-    courseId,
-    courseTerm,
-    institutionId,
+  return publicRouteRequest<Comment[]>('get-course-instance-threads', {
+    method: 'POST',
+    data: { courseId, courseTerm, institutionId },
   });
-  return comments;
 }
 
 export async function getLatestUpdatedSections() {
@@ -139,7 +132,7 @@ export function invalidateUserInformationCache() {
 export async function getUserInformation(force = false) {
   if (force) cachedUserInformation = undefined;
   if (!cachedUserInformation) {
-    const url = '/api-public/get-user-information';
+    const url = '/api/get-user-information';
     const resp = await axios.get(url);
     cachedUserInformation = resp.data;
   }
@@ -172,7 +165,6 @@ export async function updateUserProfile(
   userId: string,
   firstName: string,
   lastName: string,
-  email: string,
   studyProgram: string,
   semester: string,
   languages: string
@@ -182,7 +174,6 @@ export async function updateUserProfile(
     userId,
     firstName,
     lastName,
-    email,
     studyProgram,
     semester,
     languages,
@@ -197,51 +188,6 @@ export async function updateTrafficLightStatus(trafficStatus: boolean) {
 export async function updateSectionReviewStatus(showSectionReview: boolean) {
   cachedUserInformation = undefined;
   return await axios.post('/api/update-section-review-status', { showSectionReview });
-}
-
-export async function signUpUser(userDetail: UserSignUpDetail) {
-  return await axios.post('/api-public/signup', { userDetail });
-}
-
-export async function logInUser(userId: string, password: string) {
-  const response = await axios.post('/api-public/login', { userId, password });
-  return response.data;
-}
-
-export async function setIdmEmail(
-  email: string,
-  names?: { firstName?: string; lastName?: string }
-) {
-  invalidateUserInformationCache();
-  return await axios.post('/api/idm-set-email', { email, ...names });
-}
-
-export async function verifyEmail(email: string, verificationToken: string) {
-  invalidateUserInformationCache();
-  return await axios.post('/api-public/verify-email', { email, verificationToken });
-}
-
-export async function sendForgotEmail(email: string) {
-  return await axios.post('/api-public/send-forgot-email', { email });
-}
-
-export async function resetPassword(
-  email: string,
-  newPassword: string,
-  resetPasswordToken: string
-) {
-  return await axios.post('/api-public/reset-password', {
-    email,
-    newPassword,
-    resetPasswordToken,
-  });
-}
-
-export async function sendVerificationEmail(userId: string, verificationToken: string) {
-  return await axios.post('/api-public/send-verification-email', {
-    userId,
-    verificationToken,
-  });
 }
 
 export async function createBlogPost(
@@ -323,7 +269,7 @@ export async function generateApfelToken(userId: string, time: number) {
 }
 
 export async function updateUserInfoFromToken() {
-  const response = await axios.post('/api-public/update-user-info-from-token', {});
+  const response = await axios.post('/api/update-user-info-from-token', {});
   return response.data;
 }
 

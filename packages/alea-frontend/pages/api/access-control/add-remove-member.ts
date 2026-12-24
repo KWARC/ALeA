@@ -44,9 +44,10 @@ export async function addRemoveMemberOrSetError(
     if (isAclMember) updateQuery = 'select id from AccessControlList where id=?';
     else updateQuery = 'select userId from userInfo where userId=?';
 
-    const itemsExist = (await executeAndEndSet500OnError(updateQuery, [memberId], res))[0];
-    if (itemsExist?.length) {
-      res.status(422).send('Invalid input');
+    const items = await executeAndEndSet500OnError<unknown[]>(updateQuery, [memberId], res);
+    if (!items) return;
+    if (!items.length) {
+      res.status(422).send(isAclMember ? 'No such ACL.' : 'No such account.');
       return;
     }
     

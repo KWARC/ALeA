@@ -1,5 +1,7 @@
 import { generateCheatsheetPrintPack } from './generateCheatsheetPrintPack';
 import { addLectureSchedule } from './addLectureSchedule';
+import { checkKeycloakMigration } from './checkKeycloakMigration';
+import { reverseKeycloakMigration } from './reverseKeycloakMigration';
 import { checkIdmEmailMappingCoverage } from './checkIdmEmailMappingCoverage';
 import { currentSemSetupScript } from './currentSemSetup';
 import { loadTest } from './loadTest';
@@ -15,6 +17,18 @@ import { wipeAnonAccounts } from './wipeAnonAccounts';
 switch (process.env.SCRIPT_NAME) {
   case 'syncQuizResultsToLmp':
     syncQuizResultsToLmp().catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+    break;
+  case 'checkKeycloakMigration':
+    checkKeycloakMigration().catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+    break;
+  case 'reverseKeycloakMigration':
+    reverseKeycloakMigration().catch((err) => {
       console.error(err);
       process.exit(1);
     });

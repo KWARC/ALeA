@@ -4,7 +4,7 @@ import {
   executeAndEndSet500OnError,
   executeDontEndSet500OnError,
   getUserIdOrSetError,
-  userHasIdmAccount,
+  isFauIdmUser,
 } from '../comment-utils';
 import { unsafeCreateResourceAccessUnlessForced } from '../access-control/create-resourceaction';
 import { createAclOrSetError } from '../access-control/create-acl';
@@ -57,9 +57,10 @@ export async function createRecruiterProfileOrSet500OnError(
     position,
     organizationId,
   }: { name: string; userId: string; email: string; position: string; organizationId: number },
+  req: NextApiRequest,
   res: NextApiResponse
 ) {
-  if (!userId || (await userHasIdmAccount(userId))) {
+  if (!userId || (await isFauIdmUser(req))) {
     res.status(403).send('Invalid or unauthorized user');
     return;
   }
@@ -170,6 +171,7 @@ export async function createNewOrganizationAndRecruiterOrSetError(
     orgId = result?.id;
     recruiter = await createRecruiterProfileOrSet500OnError(
       { ...recruiterData, userId: userId, organizationId: orgId },
+      req,
       res
     );
     if (!recruiter) throw new Error('Failed to create Recruiter Profile');
@@ -220,10 +222,12 @@ export async function createRecruiterOrSetError(
   recruiterData: { name: string; email: string; position: string },
   orgId: number,
   userId: string,
+  req: NextApiRequest,
   res: NextApiResponse
 ) {
   const recruiter = await createRecruiterProfileOrSet500OnError(
     { ...recruiterData, userId, organizationId: orgId },
+    req,
     res
   );
   if (!recruiter) return;
@@ -248,7 +252,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!hasInvite) {
       return res.status(200).json({ message: 'No invite found', showInviteDialog: true });
     }
-    const result = await createRecruiterOrSetError({ name, email, position }, orgId, userId, res);
+    const result = await createRecruiterOrSetError({ name, email, position }, orgId, userId, req, res);
     if (!result) return;
     return res
       .status(200)

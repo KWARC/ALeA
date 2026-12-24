@@ -56,7 +56,21 @@ const nextConfig = {
       destination: '/api/public/:path*',
       locale: false,
     });
-    return [publicApi(''), ...LOCALES.map((l) => publicApi(`/${l}`))];
+    // Local development only: there is no traefik/oauth2-proxy, so `/oauth2/*` is served by the
+    // fake implementation in `pages/api/public/oauth2/*`. On staging/prod traefik answers `/oauth2/*`
+    // before the request reaches Next, so this rewrite is never hit (and the handlers 404 anyway).
+    const localOauth2 = (prefix) => ({
+      source: `${prefix}/oauth2/:path*`,
+      destination: '/api/public/oauth2/:path*',
+      locale: false,
+    });
+    // beforeFiles: must win over the dynamic `[institutionId]/...` pages, which would otherwise
+    // swallow `/oauth2/<x>` and return a 404 page.
+    return {
+      beforeFiles: [localOauth2(''), ...LOCALES.map((l) => localOauth2(`/${l}`))],
+      afterFiles: [publicApi(''), ...LOCALES.map((l) => publicApi(`/${l}`))],
+      fallback: [],
+    };
   },
   experimental: {
     middlewareClientMaxBodySize: 2 * 1024 * 1024 * 1024, // 2GB

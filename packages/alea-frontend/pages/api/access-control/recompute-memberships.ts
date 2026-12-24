@@ -1,10 +1,11 @@
+import { coalesceRuns } from '@alea/utils';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { CACHE_STORE } from '../acl-utils/cache-store';
 import { ACLMembership, Flattening } from '../acl-utils/flattening';
 import { initializeResourceCache } from '../acl-utils/resourceaccess-utils/resource-store';
 import { executeQueryAndEnd } from '../comment-utils';
 
-export async function recomputeMemberships(): Promise<boolean> {
+async function recompute(): Promise<boolean> {
   const aclMemberships = await executeQueryAndEnd<ACLMembership[]>(
     'SELECT * FROM ACLMembership',
     []
@@ -21,6 +22,9 @@ export async function recomputeMemberships(): Promise<boolean> {
   await initializeResourceCache();
   return true;
 }
+
+/** Waits for a recompute that starts after this call (see coalesceRuns). */
+export const recomputeMemberships = coalesceRuns(recompute);
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const success = await recomputeMemberships();

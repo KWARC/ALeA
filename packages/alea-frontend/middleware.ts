@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { decodeJwt } from 'jose';
 import {
+  emailPolicyError,
+  getEmailPolicyViolation,
   UniversityDetail,
   pathToCourseHome,
   pathToCourseNotes,
@@ -20,18 +23,47 @@ const IDM_ALLOWLIST = [
   '/cross-domain-auth',
   '/api-public/cross-domain-auth',
   '/logout',
-  '/collect-email',
-  '/verify',
 ];
 
 const INSTITUTION_SET = new Set(Object.keys(UniversityDetail).map((c) => c.toLowerCase()));
 
+/**
+ * Email policy for every `/api/` route (see idm-to-keycloak-migration.md). The token is only DECODED here,
+ * not verified: this can only deny. The handlers verify the signature (getJwtUserInfo).
+ */
+function emailPolicyRejection(headers: Headers): NextResponse | undefined {
+  const token =
+    headers.get('x-auth-request-access-token') ||
+    /^Bearer\s+(.+)$/i.exec(headers.get('authorization') ?? '')?.[1];
+  if (!token) return undefined;
+  let claims: ReturnType<typeof decodeJwt>;
+  try {
+    claims = decodeJwt(token);
+  } catch {
+    return undefined; // Not a JWT: the handler rejects it.
+  }
+  const code = getEmailPolicyViolation(claims);
+  if (!code) return undefined;
+  return NextResponse.json(emailPolicyError(code, claims['email']), { status: 403 });
+}
+
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
 
-  // Skip API and static
+  if (pathname.startsWith('/api/')) {
+    const headers = new Headers(req.headers);
+    // Local development only: emulate traefik ForwardAuth. Put the fake oauth2 session token into
+    // X-Auth-Request-Access-Token (and drop any client-supplied value), exactly like traefik does.
+    if (process.env.NEXT_PUBLIC_SITE_VERSION === 'development') {
+      headers.delete('x-auth-request-access-token');
+      const local = req.cookies.get('_oauth2_local')?.value;
+      if (local) headers.set('x-auth-request-access-token', local);
+    }
+    return emailPolicyRejection(headers) ?? NextResponse.next({ request: { headers } });
+  }
+
+  // Skip public API and static
   if (
-    pathname.startsWith('/api/') ||
     pathname.startsWith('/api-public/') ||
     pathname.startsWith('/_next/') ||
     pathname.startsWith('/static/')

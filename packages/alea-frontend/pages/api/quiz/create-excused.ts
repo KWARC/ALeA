@@ -3,16 +3,17 @@ import { getCurrentTermForCourseId } from '../public/get-current-term';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getUserIdIfAuthorizedOrSetError } from '../access-control/resource-utils';
 import { checkIfPostOrSetError, executeAndEndSet500OnError } from '../comment-utils';
+import { findByEmail } from '../person-utils';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (!checkIfPostOrSetError(req, res)) return;
-  const { quizId, userId, courseId, institutionId } = req.body;
+  const { quizId, email, courseId, institutionId } = req.body;
   let courseInstance = req.body.courseInstance as string;
   if (!courseInstance) courseInstance = await getCurrentTermForCourseId(courseId);
-  if (!quizId || !userId || !courseId || !courseInstance) {
+  if (!quizId || !email || !courseId || !courseInstance) {
     return res
       .status(422)
-      .send('Missing required fields: quizId, userId, courseId, or courseInstance.');
+      .send('Missing required fields: quizId, email, courseId, or courseInstance.');
   }
   const instructorId = await getUserIdIfAuthorizedOrSetError(
     req,
@@ -22,6 +23,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     { courseId, instanceId: courseInstance }
   );
   if (!instructorId) return;
+  // An id typed by hand could be an old one, which would excuse nobody.
+  const userId = (await findByEmail(String(email)))?.userId;
+  if (!userId) return res.status(404).send('No account with this email.');
 
   const checkQuery = 'SELECT 1 FROM excused WHERE userId = ? AND quizId = ? LIMIT 1';
   const checkResult = await executeAndEndSet500OnError(checkQuery, [userId, quizId], res);

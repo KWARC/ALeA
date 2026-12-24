@@ -66,6 +66,27 @@ Two things to confirm with the admin:
 
    rather than a 302 to an HTML login page. A 302 breaks the frontend's axios JSON handling.
 
+## Update (Keycloak staging test): 3 routes moved back to `/api/`
+
+Public routes never pass through the oauth2-proxy ForwardAuth check, so they never receive the
+`X-Auth-Request-Access-Token` header and cannot tell who the caller is. Consequences, applied on the
+Keycloak test branch (see [keycloak-test-limitations.md](keycloak-test-limitations.md)):
+
+- `get-user-information` and `update-user-info-from-token` moved back to `pages/api/` (now
+  `/api/get-user-information`, `/api/update-user-info-from-token`). Anonymous callers get a 401
+  (oauth2-proxy `--api-route=^/api/`), and the frontend swallows it.
+- `is-logged-in` is **deleted**. The frontend asks `GET /oauth2/userinfo` (200 = logged in, 401 = not).
+- `login`, `cross-domain-auth/*` stay under `api/public/` but are dead in the Keycloak flow (login is
+  `/oauth2/start?rd=...`). `fake-login` is the old LMP-based route and is dead. Locally, a fake oauth2-proxy lives under
+  `pages/api/public/oauth2/*` (served at `/oauth2/*` via rewrite, 404 unless NEXT_PUBLIC_SITE_VERSION=development); see
+  `keycloak-test-limitations.md`.
+- The "mixed" public routes (`get-comments`, `get-comments-for-thread`, `get-course-instance-threads`,
+  `course-metadata/get-course-info-metadata`) cannot see the user any more, so they always return the
+  anonymous payload.
+- `UserContextProvider` is now driven by `/api/get-user-information`, not LMP `getuserinfo`.
+
+The tables below describe the original split; the three routes above are the exception.
+
 ## What moved: 47 routes
 
 Each was verified by reading the handler — none calls `getUserId*`, `getUserInfo`,
@@ -226,12 +247,16 @@ body and deserves its own review.
 
 ## Two login systems
 
+> Keycloak test branch: the app's own JWT cookie is no longer used for identity. The only session is
+> oauth2-proxy; the app verifies `X-Auth-Request-Access-Token` itself (`getJwtUserInfo`). The text
+> below describes the situation before that.
+
 Traefik/oauth2-proxy is a **second** session in front of the app's own JWT (`access_token` cookie,
 read by `getUserInfo`). The app's login endpoints (`/api-public/login`, `fake-login`,
 `cross-domain-auth/*`) must remain open or users can never reach them. Confirm with the admin that
 the proxy's identity is consistent with the JWT that LMP issues.
 
-Note: this interacts with the in-progress identity work in `userid-uuid-migration.md`.
+Note: this interacts with the identity work in [idm-to-keycloak-migration.md](./idm-to-keycloak-migration.md).
 
 ## Verification performed
 
