@@ -293,7 +293,8 @@ Remove after the cutover, in this order. Do not delete before all affected users
      WHERE idmId IS NOT NULL AND idmId NOT LIKE 'fake\_%' AND email IS NOT NULL
        AND LOWER(email) NOT LIKE '%@fau.de';
     ```
-    I have not run these. Fake users are not audited because they cease to exist.
+    The first was confirmed to find no accounts. The second is still to be run. Fake users are not audited
+    because they cease to exist.
 15. **LMP down means users stay blocked.** Because a user is blocked until `set-alias` succeeds, an LMP
     outage during the first days blocks every user who has not migrated yet. Check LMP availability before the
     cutover, and watch `userMigration` for rows stuck in `comments_rekeyed` or `grading_rekeyed`.
@@ -423,20 +424,20 @@ Until LMP's `set-alias` exists (C6), set `KEYCLOAK_SKIP_SET_ALIAS=1` on staging.
 | E4 | ⬜ | Production audience mapper (`app-alea`) and the `eppn` mapper | Keycloak owner | |
 | E5 | ⛔ | The **email correction link** | Keycloak owner | ⛔ Waiting for the link. Placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL` until then |
 | E6 | ⬜ | Traefik: `/api/` behind ForwardAuth for production, anonymous API calls answer 401, `X-Auth-Request-Access-Token` forwarded, public prefix `/api-public/` unprotected | Admin | Verified on staging only |
-| E7 | ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION`, `NEXT_PUBLIC_EMAIL_CORRECTION_URL` | dev + admin | |
+| E7 | ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION`, `NEXT_PUBLIC_EMAIL_CORRECTION_URL` | dev + admin | `_env.production` has no `KEYCLOAK_*` lines yet |
 | E8 | ⬜ | **Logout:** `/oauth2/sign_out` leaves the Keycloak session alive, so the next "Log in" is silent (risk on shared computers; nobody can switch accounts). Ask about ending it, for example oauth2-proxy's `backend-logout-url` (7.6 or newer, untested) | Keycloak owner + admin | Decide before the cutover |
 
 ### F. Before the cutover
 
 | ID | Status | Task | Owner |
 | --- | --- | --- | --- |
-| F1 | ⬜ | Run the email audit queries ([problem 14](#problems-and-risks)) on production | dev |
+| F1 | ⏳ | Run the email audit queries ([problem 14](#problems-and-risks)) on production. Password accounts with `@fau.de`: none. IdM accounts with another domain: to be run | dev |
 | F2 | ⬜ | Keep `/collect-email` and the CSV email fill running until the cutover (the only source of verified emails) | dev |
 | F3 | ⬜ | Announce to users: sign in through Keycloak, password users set a new password, `@fau.de` password accounts must use FAU SSO, the support address `achugh@sophize.com` | product |
 | F4 | ⬜ | Dry run on a snapshot of both production databases: pair a sample, time one re-key, compare counts, test resume at every status | dev |
 | F5 | ⬜ | Check LMP availability ([problem 15](#problems-and-risks)) | dev |
 | F6 | ⬜ | Full backup of the comments DB and the grading DB | admin |
-| F7 | ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` | dev |
+| F7 | ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` (they log email and IP addresses). After the staging test (D4) passes, before the cutover | dev |
 | F8 | ⬜ | Push the `/api-public` split and make sure `main` and `keycloak` both contain it; merge `main` into `keycloak`; start the code freeze | dev |
 | F9 | ⬜ | Apply migration `20261218120000_add_user_migration` to production (additive, safe for `main`) | dev |
 | F10 | ⬜ | Instructors announce early, several times: sign in at least 2 days before a quiz, or you cannot take it. A first sign-in locks all of `grading` while that user is re-keyed, so first sign-ins must not pile up during a quiz | instructors |
