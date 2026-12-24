@@ -369,7 +369,6 @@ piece is used.
 | B5 | ✅ | Re-key of one person (`packages/utils/src/lib/user-rekey.ts`) | Automatically at a person's first login; also by the rollback script |
 | B6 | ✅ | `checkKeycloakMigration.ts`: lists stuck and blocked users; only reads | By hand, daily after the cutover (G2) |
 | B7 | ✅ | `reverseKeycloakMigration.ts`: rollback, dry run by default | By hand, **only** to roll back, until 6 Jan ([switchover](./idm-to-keycloak-switchover.md#rollback)) |
-| B8 | ⏳ | Debug logging for the staging 403 (`auth-debug.ts`, lines marked `AUTH-DEBUG-LOG`) | Temporary: remove after the cutover (G5) |
 
 ### C. ALeA code still to write (branch `keycloak`)
 
@@ -385,14 +384,13 @@ piece is used.
 | C8 | ✅ | Run the migration on the first request, make parallel requests wait, block with a clear message if it fails. Done and reviewed. `set-alias` fails until C6, and the userMigration table (F9) must exist, or users are blocked | C4 |
 | C9 | ✅ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token). Done | C2 |
 | C10 | ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
-| C11 | ⏳ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2 and the "being migrated" / "needs support" screens with C8 | C2, E5 |
+| C11 | ✅ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2 and the "being migrated" / "needs support" screens with C8. The link button appears once `NEXT_PUBLIC_EMAIL_CORRECTION_URL` is set (E5, E7) | C2, E5 |
 | C12 | ✅ | Frontend: login/logout use the Keycloak proxy endpoints. `/login` is one button plus a note for former password users. Removed the signup, reset-password, forgot-password and verify pages and the old password routes. Logout is unchanged (see E8). Done and reviewed | |
 | C13 | ✅ | People are added by name or email (sys-admins: part of either; other managers: the exact email; never a typed id), member and excused lists show name and email, and the end-of-semester CSV has `name`, `email`, `fau_login` columns (`fau_login` only for accounts from before the cutover). Done and reviewed | |
 | C14 | ✅ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)). Done with C9 | |
 | C15 | ⛔ | Remove obsolete code, routes and schema ([What becomes obsolete](#what-becomes-obsolete)) | ⛔ Only after the permanent merge. Schema drops are a separate release |
 | C16 | ✅ | Public routes that need the user (comment reads, course info). Fixed on `keycloak` only: on `main` the IdM cookie reaches `/api-public/` | See [problem 10](#problems-and-risks) |
 | C17 | ✅ | Replace every "is this an IdM user" check that uses `idmId` or the id shape with the token's `eppn`; `isFauId` is deleted. In ALeA the email is now read-only (keycloak owns it) and FAU users' names are locked | C1 |
-| C18 | ⬜ | After the cutover: the other screens that still show ids (announcements, peer review, cheatsheets, quiz feedback, job portal, own profile header) | C13 |
 
 ### D. Tests
 
@@ -451,6 +449,7 @@ Until the cutover, keep `/collect-email` and the CSV email fill running. They ar
 | G4 | ⬜ | Cleanup release: drop `cdiId`, `unverifiedUsers`, password columns, old routes and scripts. Delete `fake_*` rows |
 | G5 | ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` (they log email and IP addresses, also in production until then) |
 | G6 | ⬜ | Instructors announce after the winter break (after 7 Jan 2027), several times: sign in at least 2 days before a quiz, or you cannot take it. A first sign-in locks all of `grading` while that user is re-keyed, so first sign-ins must not pile up during a quiz |
+| G7 | ⬜ | The other screens that still show ids (announcements, peer review, cheatsheets, quiz feedback, job portal, own profile header) |
 
 ### Critical path
 
