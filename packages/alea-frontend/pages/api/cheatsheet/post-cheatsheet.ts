@@ -586,6 +586,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (manualCheatsheetId) {
     fields.cheatsheetId = manualCheatsheetId;
   } else if (hasTargetFields) {
+    const canInstructorUpload = await isUserIdAuthorizedForAny(userId, [
+      {
+        name: ResourceName.COURSE_CHEATSHEET,
+        action: Action.MUTATE,
+        variables: { courseId: targetCourseId, instanceId: targetInstanceId },
+      },
+    ]);
+    if (!canInstructorUpload) {
+      if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
+      return res.status(403).send('Forbidden: Only instructors can upload for another user.');
+    }
     diagnostics = 'Instructor target upload';
     cheatSheetData = await executeAndEndSet500OnError(
       `SELECT * FROM CheatSheet WHERE userId = ? AND weekId = ? AND courseId = ? AND instanceId = ? AND universityId = ?`,
