@@ -1,12 +1,10 @@
 import { decidePairing, PairingClaims, PairingDecision } from '@alea/utils';
-import { executeQuery, normalizeUserEmail } from './comment-utils';
 
-/** A failed query must never look like "no row": that would create a second account. */
-async function select<T>(sql: string, values: string[]): Promise<T[]> {
-  const rows = await executeQuery<T[]>(sql, values);
-  if (!Array.isArray(rows)) throw new Error('keycloak pairing: database query failed');
-  return rows;
-}
+/**
+ * Must THROW when the query fails: a failed query must never look like "no row", which would create a second
+ * account.
+ */
+export type Select = <T>(sql: string, values: string[]) => Promise<T[]>;
 
 type EmailRow = {
   userId: string;
@@ -16,14 +14,17 @@ type EmailRow = {
 };
 
 /** Loads what `decidePairing` needs. Reads only. Call it inside the per-user lock before acting on it. */
-export async function resolvePairing(claims: PairingClaims): Promise<PairingDecision> {
+export async function resolvePairing(
+  select: Select,
+  claims: PairingClaims
+): Promise<PairingDecision> {
   const { sub } = claims;
   const [migration] = await select<{ oldId: string; status: string }>(
     `SELECT oldId, status FROM userMigration WHERE keycloakId = ?`,
     [sub]
   );
   const own = await select(`SELECT userId FROM userInfo WHERE userId = ?`, [sub]);
-  const email = normalizeUserEmail(claims.email ?? '');
+  const email = (claims.email ?? '').trim().toLowerCase();
   const [row] = email
     ? await select<EmailRow>(
         `SELECT userId, idmId, isVerified, saltedPassword FROM userInfo
@@ -36,7 +37,7 @@ export async function resolvePairing(claims: PairingClaims): Promise<PairingDeci
   const taken = row
     ? await select(
         `SELECT oldId FROM userMigration
-         WHERE status NOT IN ('reversed', 'conflict') AND keycloakId <> ? AND (oldId = ? OR keycloakId = ?)`,
+         WHERE (status NOT IN ('reversed', 'conflict') OR (status = 'conflict' AND lastError LIKE 'set-alias%')) AND keycloakId <> ? AND (oldId = ? OR keycloakId = ?)`,
         [sub, row.userId, row.userId]
       )
     : [];

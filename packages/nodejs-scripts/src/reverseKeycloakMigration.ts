@@ -11,7 +11,8 @@
  * Per row of userMigration:
  *   - status `comments_rekeyed` / `grading_rekeyed` / `done`: rows may be under the keycloak id -> re-key back, status `reversed`.
  *   - status `started`: nothing was rewritten -> status `reversed`.
- *   - status `conflict` / `reversed`: nothing to do.
+ *   - status `conflict` from `set-alias`: the data was already re-keyed -> re-key back, status `reversed`.
+ *   - other `conflict` rows (pairing) and `reversed`: nothing to do.
  * Safety: a row is SKIPPED (and reported) if a userInfo row already exists under the old id while another
  * exists under the keycloak id (someone used both). Safe to re-run: every step matches on the keycloak id.
  *
@@ -38,7 +39,8 @@ export async function reverseKeycloakMigration() {
     const rows = await query<MigrationRow[]>(
       commentsDb,
       `SELECT oldId, keycloakId, status FROM userMigration
-       WHERE status IN ('started','comments_rekeyed','grading_rekeyed','done') ORDER BY updatedAt`
+       WHERE status IN ('started','comments_rekeyed','grading_rekeyed','done')
+          OR (status = 'conflict' AND lastError LIKE 'set-alias%') ORDER BY updatedAt`
     );
     console.log(`Rows to reverse: ${rows.length}`);
     for (const r of rows) {
