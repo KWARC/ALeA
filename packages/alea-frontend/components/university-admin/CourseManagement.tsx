@@ -1,46 +1,48 @@
+import AddIcon from '@mui/icons-material/Add';
+import DeleteIcon from '@mui/icons-material/Delete';
+import InfoIcon from '@mui/icons-material/Info';
 import {
+  Alert,
+  Autocomplete,
+  Box,
   Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
   Paper,
+  Snackbar,
+  Stack,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  Typography,
-  Box,
   TextField,
-  IconButton,
-  Alert,
-  Snackbar,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Stack,
-  Autocomplete,
   Tooltip,
+  Typography,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import DeleteIcon from '@mui/icons-material/Delete';
 import { getLocaleObject } from '../../lang/utils';
-import InfoIcon from '@mui/icons-material/Info';
-import { aclExists } from 'packages/utils/src/lib/semester-helper';
+
+import {
+  addCourseToSemester,
+  createAcl,
+  createNewCourse,
+  getCourseIdsByUniversity,
+  getCourseInfoMetadata,
+  getInstructorResourceActions,
+  getSpecificAclIds,
+  isUserMember,
+  removeCourseFromSemester,
+} from '@alea/spec';
+import { Action, getResourceId, ResourceName } from '@alea/utils';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { aclExists } from 'packages/utils/src/lib/semester-helper';
 import React, { useEffect, useState } from 'react';
 import AclDisplay from '../AclDisplay';
-import {
-  createAcl,
-  getCourseIdsByUniversity,
-  addCourseToSemester,
-  removeCourseFromSemester,
-  createNewCourse,
-  getInstructorResourceActions,
-  getCourseInfoMetadata,
-  isUserMember,
-} from '@alea/spec';
-import { ResourceName, Action, getResourceId } from '@alea/utils';
-import { useRouter } from 'next/router';
 
 interface CourseManagementProps {
   semester: string;
@@ -232,11 +234,26 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
 
   const handleCreateAcl = async (aclId: string, courseId: string) => {
     try {
+      const [updaterACLId] = await getSpecificAclIds([
+        {
+          resourceId: getResourceId(ResourceName.UNIVERSITY_SEMESTER_DATA, { universityId }),
+          actionId: Action.MUTATE,
+        },
+      ]);
+      if (!updaterACLId) {
+        setSnackbar({
+          open: true,
+          message: 'No ACL is assigned to manage semesters for this university.',
+          severity: 'error',
+        });
+        return;
+      }
+
       await createAcl({
         id: aclId,
         description: `Instructor ACL for ${aclId}`,
         isOpen: false,
-        updaterACLId: `${universityId.toLocaleLowerCase()}-admin`,
+        updaterACLId,
         memberUserIds: [],
         memberACLIds: [],
       });
@@ -269,7 +286,8 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
   const coursesNotInSemester = availableCourses.filter((c) => !courses.includes(c));
 
   return (
-    <Paper elevation={2} sx={{ mb: 4, p: 2, borderRadius: 3, background: '#fff' }}>
+    <Paper elevation={2} sx={{ mb: 4, p: 2, borderRadius: 3, bgcolor: 'background.paper' }}>
+      {' '}
       <Box sx={{ mb: 2 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
           <Typography variant="h6" sx={{ color: 'primary.dark', fontWeight: 600 }}>
@@ -366,11 +384,13 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
           </Button>
         </Box>
       </Box>
-
       <TableContainer>
         <Table>
           <TableHead>
-            <TableRow sx={{ background: '#e3f0ff' }}>
+            <TableRow
+              sx={{ bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#e3f0ff') }}
+            >
+              {' '}
               <TableCell sx={{ fontWeight: 600 }}>CourseId</TableCell>
               <TableCell sx={{ fontWeight: 600 }}>{t.instructorsLabel}</TableCell>
               <TableCell sx={{ fontWeight: 600 }}>Actions</TableCell>
@@ -394,8 +414,18 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
                 <TableRow
                   key={courseId}
                   sx={{
-                    backgroundColor: idx % 2 === 0 ? '#f5f7fa' : '#e9eef6',
-                    '&:hover': { backgroundColor: '#e3f0ff' },
+                    bgcolor: (theme) =>
+                      theme.palette.mode === 'dark'
+                        ? idx % 2 === 0
+                          ? 'rgba(255, 255, 255, 0.04)'
+                          : 'background.paper'
+                        : idx % 2 === 0
+                        ? '#f5f7fa'
+                        : '#e9eef6',
+                    '&:hover': {
+                      bgcolor: (theme) =>
+                        theme.palette.mode === 'dark' ? 'action.hover' : '#e3f0ff',
+                    },
                     transition: 'background 0.2s',
                   }}
                 >
@@ -416,7 +446,8 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
                             <Typography
                               component="span"
                               sx={{
-                                color: 'primary.main',
+                                color: (theme) =>
+                                  theme.palette.mode === 'dark' ? '#90caf9' : 'primary.main',
                                 cursor: 'pointer',
                                 '&:hover': { textDecoration: 'underline' },
                               }}
@@ -472,7 +503,6 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
           </TableBody>
         </Table>
       </TableContainer>
-
       <Dialog
         open={newCourseDialogOpen}
         onClose={() => setNewCourseDialogOpen(false)}
@@ -503,7 +533,6 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
           </Button>
         </DialogActions>
       </Dialog>
-
       <Dialog
         open={!!notesConfirmationCourseId}
         onClose={closeNotesConfirmationDialog}
@@ -540,7 +569,6 @@ export const CourseManagement: React.FC<CourseManagementProps> = ({
           </Button>
         </DialogActions>
       </Dialog>
-
       <Snackbar
         open={snackbar.open}
         autoHideDuration={6000}

@@ -15,7 +15,7 @@ import {
   TableHead,
   TableRow,
   TextField,
-  Typography
+  Typography,
 } from '@mui/material';
 import { updateSemester } from '@alea/spec';
 import React, { useState } from 'react';
@@ -164,14 +164,18 @@ export const SemesterDetail: React.FC<SemesterDetailProps> = ({
   };
 
   return (
-    <Paper elevation={2} sx={{ p: 2, borderRadius: 3, background: '#fff' }}>
+    <Paper elevation={2} sx={{ p: 2, borderRadius: 3, bgcolor: 'background.paper' }}>
+      {' '}
       <Typography variant="h6" gutterBottom sx={{ color: 'primary.dark', fontWeight: 600 }}>
         Semester Detail
       </Typography>
       <TableContainer>
         <Table>
           <TableHead>
-            <TableRow sx={{ background: '#e3f0ff' }}>
+            <TableRow
+              sx={{ bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : '#e3f0ff') }}
+            >
+              {' '}
               <TableCell sx={{ fontWeight: 600 }}>Semester Start</TableCell>
               <TableCell sx={{ fontWeight: 600 }}>Semester End</TableCell>
               <TableCell sx={{ fontWeight: 600 }}>Lecture Start</TableCell>
@@ -191,8 +195,18 @@ export const SemesterDetail: React.FC<SemesterDetailProps> = ({
                 <TableRow
                   key={idx}
                   sx={{
-                    backgroundColor: idx % 2 === 0 ? '#f5f7fa' : '#e9eef6',
-                    '&:hover': { backgroundColor: '#e3f0ff' },
+                    bgcolor: (theme) =>
+                      theme.palette.mode === 'dark'
+                        ? idx % 2 === 0
+                          ? 'rgba(255, 255, 255, 0.04)'
+                          : 'background.paper'
+                        : idx % 2 === 0
+                          ? '#f5f7fa'
+                          : '#e9eef6',
+                    '&:hover': {
+                      bgcolor: (theme) =>
+                        theme.palette.mode === 'dark' ? 'action.hover' : '#e3f0ff',
+                    },
                     transition: 'background 0.2s',
                   }}
                 >
@@ -309,7 +323,6 @@ export const SemesterDetail: React.FC<SemesterDetailProps> = ({
           </TableBody>
         </Table>
       </TableContainer>
-
       <Snackbar open={snackbar.open} autoHideDuration={6000} onClose={handleCloseSnackbar}>
         <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} sx={{ width: '100%' }}>
           {snackbar.message}

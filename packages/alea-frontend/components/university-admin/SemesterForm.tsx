@@ -84,7 +84,7 @@ export const SemesterForm: React.FC<SemesterFormProps> = ({
   };
 
   return (
-    <Paper elevation={2} sx={{ p: 3, mb: 3, borderRadius: 3, background: '#f9f9ff' }}>
+    <Paper elevation={2} sx={{ p: 3, mb: 3, borderRadius: 3, bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.04)' : '#f9f9ff') }}>
       <Typography variant="h6" gutterBottom sx={{ color: 'primary.dark', fontWeight: 600 }}>
         Add Semester Detail
       </Typography>
