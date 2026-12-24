@@ -31,7 +31,11 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       <Typography
         variant="h4"
         gutterBottom
-        sx={{ fontWeight: 700, color: 'primary.main', letterSpacing: 1 }}
+        sx={{
+          fontWeight: 700,
+          color: (theme) => (theme.palette.mode === 'dark' ? 'text.primary' : 'primary.main'),
+          letterSpacing: 1,
+        }}
       >
         University Admin Dashboard
       </Typography>
