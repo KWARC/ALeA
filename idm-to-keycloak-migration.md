@@ -270,6 +270,9 @@ Remove after the cutover, in this order. Do not delete before all affected users
 10. **Public routes cannot see the user.** The `/api-public/` routes are outside the proxy gate and get no
     token. That includes the "mixed" routes (`get-comments`, `get-course-info-metadata`, …) and anything
     that talks to LMP on behalf of the user. See [api-public-split.md](./api-public-split.md).
+    **Fixed for the four routes that use our own database (C16):** each also answers at `/api/public/…`, which is
+    behind the gate, so a logged-in browser calls that address and anonymous visitors keep `/api-public/…`
+    (`publicRouteRequest` in `spec/src/lib/public-route.ts`). The LMP routes are C10.
 11. **Email-password users.** **Decided:** the existing bcrypt hashes are never used again. These users get a
     Keycloak local account (self-registration with the same, verified email, or a password reset in Keycloak),
     and are then paired by that email like everyone else. Keycloak must therefore allow self-registration and
@@ -384,7 +387,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | C13 | ✅ | People are added by name or email (sys-admins: part of either; other managers: the exact email; never a typed id), member and excused lists show name and email, and the end-of-semester CSV has `name`, `email`, `fau_login` columns (`fau_login` only for accounts from before the cutover). Done and reviewed | |
 | C14 | ✅ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)). Done with C9 | |
 | C15 | ⛔ | Remove obsolete code, routes and schema ([What becomes obsolete](#what-becomes-obsolete)) | ⛔ Only after the permanent merge. Schema drops are a separate release |
-| C16 | ⬜ | Public routes that need the user (mixed routes) | See [problem 10](#problems-and-risks) |
+| C16 | ✅ | Public routes that need the user (comment reads, course info). Fixed on `keycloak` only: on `main` the IdM cookie reaches `/api-public/` | See [problem 10](#problems-and-risks) |
 | C17 | ⏳ | **New (found while reading the code):** replace every "is this an IdM user" check that uses `idmId` or the id shape (`isFauId`, `userHasIdmAccount`) with the token's `eppn`. The job portal uses it to separate students (IdM) from recruiters (`register-recruiter`, `update-recruiter-profile`, `create-student-profile`, `check-user-registered-on-jp`). Backend and job portal done and reviewed. Still to do: `EditProfileDialog` and `packages/utils` (`isFauId`, `isFakeXxxId`). A uuid `userId` has no shape to test | C1 |
 | C18 | ⬜ | After the cutover: the other screens that still show ids (announcements, peer review, cheatsheets, quiz feedback, job portal, own profile header) | C13 |
 

@@ -14,6 +14,7 @@ import {
   UserInformation,
 } from './comment';
 import { logoutAndGetToLoginPage } from './lmp';
+import { publicRouteRequest } from './public-route';
 
 async function commentRequest(apiUrl: string, requestType: string, data?: any) {
   try {
@@ -45,8 +46,7 @@ export async function deleteComment(commentId: number) {
 }
 
 export async function getComments(uris: string[]): Promise<Comment[]> {
-  const comments: Comment[] = await commentRequest(`/api-public/get-comments`, 'POST', { uris });
-  return comments;
+  return publicRouteRequest<Comment[]>('get-comments', { method: 'POST', data: { uris } });
 }
 
 export async function getThreadsForCourseInstance(
@@ -62,11 +62,7 @@ export async function getThreadsForCourseInstance(
 }
 
 export async function getCommentsForThread(threadId: number): Promise<Comment[]> {
-  const comments: Comment[] = await commentRequest(
-    `/api-public/get-comments-for-thread/${threadId}`,
-    'GET'
-  );
-  return comments;
+  return publicRouteRequest<Comment[]>(`get-comments-for-thread/${threadId}`);
 }
 
 export async function updateCommentState(
@@ -105,12 +101,10 @@ export async function getCourseInstanceThreads(
   courseTerm: string,
   institutionId: string
 ): Promise<Comment[]> {
-  const comments: Comment[] = await commentRequest(`/api-public/get-course-instance-threads`, 'POST', {
-    courseId,
-    courseTerm,
-    institutionId,
+  return publicRouteRequest<Comment[]>('get-course-instance-threads', {
+    method: 'POST',
+    data: { courseId, courseTerm, institutionId },
   });
-  return comments;
 }
 
 export async function getLatestUpdatedSections() {
