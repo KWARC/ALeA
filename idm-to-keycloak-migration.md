@@ -381,11 +381,12 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | C10 | ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
 | C11 | ⏳ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2 and the "being migrated" / "needs support" screens with C8 | C2, E5 |
 | C12 | ✅ | Frontend: login/logout use the Keycloak proxy endpoints. `/login` is one button plus a note for former password users. Removed the signup, reset-password, forgot-password and verify pages and the old password routes. Logout is unchanged (see E8). Done and reviewed | |
-| C13 | ⬜ | Admin and grading UIs: show name and email instead of ids, search users by name or email, store the `sub` on grants ([problems 1 and 2](#problems-and-risks)) | |
+| C13 | ✅ | People are added by name or email (sys-admins: part of either; other managers: the exact email; never a typed id), member and excused lists show name and email, and the end-of-semester CSV has `name`, `email`, `fau_login` columns (`fau_login` only for accounts from before the cutover). Done and reviewed | |
 | C14 | ✅ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)). Done with C9 | |
 | C15 | ⛔ | Remove obsolete code, routes and schema ([What becomes obsolete](#what-becomes-obsolete)) | ⛔ Only after the permanent merge. Schema drops are a separate release |
 | C16 | ⬜ | Public routes that need the user (mixed routes) | See [problem 10](#problems-and-risks) |
 | C17 | ⏳ | **New (found while reading the code):** replace every "is this an IdM user" check that uses `idmId` or the id shape (`isFauId`, `userHasIdmAccount`) with the token's `eppn`. The job portal uses it to separate students (IdM) from recruiters (`register-recruiter`, `update-recruiter-profile`, `create-student-profile`, `check-user-registered-on-jp`). Backend and job portal done and reviewed. Still to do: `EditProfileDialog` and `packages/utils` (`isFauId`, `isFakeXxxId`). A uuid `userId` has no shape to test | C1 |
+| C18 | ⬜ | After the cutover: the other screens that still show ids (announcements, peer review, cheatsheets, quiz feedback, job portal, own profile header) | C13 |
 
 ### D. Tests
 

@@ -8,23 +8,31 @@ import {
   AccordionDetails,
   AccordionSummary,
   Alert,
+  Autocomplete,
   Box,
   Button,
   Chip,
   CircularProgress,
   Divider,
   IconButton,
-  InputAdornment,
   Paper,
   TextField,
   Typography,
 } from '@mui/material';
-import { createExcused, deleteExcused, getExcused } from '@alea/spec';
+import {
+  AutocompleteUserSuggestion,
+  createExcused,
+  deleteExcused,
+  getExcused,
+  getUserSuggestions,
+} from '@alea/spec';
+import { personLabel } from '@alea/utils';
 import { useEffect, useState } from 'react';
 
 export function ExcusedAccordion({ quizId, courseId, courseInstance, institutionId }) {
   const [excusedList, setExcusedList] = useState([]);
-  const [newUserId, setNewUserId] = useState('');
+  const [email, setEmail] = useState('');
+  const [suggestions, setSuggestions] = useState<AutocompleteUserSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -48,9 +56,18 @@ export function ExcusedAccordion({ quizId, courseId, courseInstance, institution
     if (quizId !== 'New') fetchExcused();
   }, [quizId]);
 
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      // Refused for staff who manage no access group: they type the whole email.
+      const found = email.trim() ? await getUserSuggestions(email.trim()).catch(() => []) : [];
+      setSuggestions(found);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [email]);
+
   async function handleCreate() {
-    if (!newUserId.trim()) {
-      setError('Please enter a valid User ID');
+    if (!email.trim()) {
+      setError("Please enter the student's email");
       return;
     }
 
@@ -59,9 +76,9 @@ export function ExcusedAccordion({ quizId, courseId, courseInstance, institution
     setSuccess('');
 
     try {
-      await createExcused(quizId, newUserId.trim(), courseId, courseInstance, institutionId);
-      setNewUserId('');
-      setSuccess(`Student ${newUserId.trim()} added to excused list`);
+      await createExcused(quizId, email.trim(), courseId, courseInstance, institutionId);
+      setEmail('');
+      setSuccess(`Student ${email.trim()} added to excused list`);
       await fetchExcused();
 
       setTimeout(() => setSuccess(''), 3000);
@@ -79,11 +96,12 @@ export function ExcusedAccordion({ quizId, courseId, courseInstance, institution
     }
   }
 
-  async function handleDelete(userId) {
+  async function handleDelete(person) {
+    const { userId } = person;
     setError('');
     try {
       await deleteExcused({ userId, quizId, courseId, courseInstance });
-      setSuccess(`Student ${userId} removed from excused list`);
+      setSuccess(`Student ${personLabel(person)} removed from excused list`);
       await fetchExcused();
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
@@ -144,26 +162,29 @@ export function ExcusedAccordion({ quizId, courseId, courseInstance, institution
             Add New Excused Student
           </Typography>
           <Box display="flex" gap={2} alignItems="flex-start">
-            <TextField
-              label="Student User ID"
+            <Autocomplete
+              freeSolo
               size="small"
-              value={newUserId}
-              onChange={(e) => setNewUserId(e.target.value)}
-              onKeyDown={handleKeyPress}
+              options={suggestions}
+              filterOptions={(x) => x}
+              getOptionLabel={(o) => (typeof o === 'string' ? o : o.email)}
+              renderOption={(props, o) => (
+                <Box component="li" {...props} key={o.userId}>
+                  {personLabel(o)}
+                </Box>
+              )}
+              inputValue={email}
+              onInputChange={(_, v) => setEmail(v)}
               disabled={creating}
               sx={{ flexGrow: 1 }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <PersonIcon color="action" />
-                  </InputAdornment>
-                ),
-              }}
+              renderInput={(params) => (
+                <TextField {...params} label="Student email" onKeyDown={handleKeyPress} />
+              )}
             />
             <Button
               variant="contained"
               onClick={handleCreate}
-              disabled={creating || !newUserId.trim()}
+              disabled={creating || !email.trim()}
               startIcon={creating ? <CircularProgress size={16} /> : <AddIcon />}
               sx={{ minWidth: 120 }}
             >
@@ -239,11 +260,11 @@ export function ExcusedAccordion({ quizId, courseId, courseInstance, institution
                 <Box display="flex" alignItems="center" gap={1}>
                   <PersonIcon color="primary" />
                   <Typography variant="body1" fontWeight="medium">
-                    {e.userId}
+                    {personLabel(e)}
                   </Typography>
                 </Box>
                 <IconButton
-                  onClick={() => handleDelete(e.userId)}
+                  onClick={() => handleDelete(e)}
                   size="small"
                   color="error"
                   sx={{

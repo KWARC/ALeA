@@ -2,6 +2,7 @@ import { Action, ResourceName } from '@alea/utils';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { getUserIdIfAuthorizedOrSetError } from '../access-control/resource-utils';
 import { executeAndEndSet500OnError } from '../comment-utils';
+import { getPeople } from '../person-utils';
 import { getCurrentTermForCourseId } from '../public/get-current-term';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -27,7 +28,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!instructorId) return;
 
   const query = `SELECT userId FROM excused WHERE quizId = ? AND courseId = ? AND courseInstance = ?`;
-  const result = await executeAndEndSet500OnError(query, [quizId, courseId, courseInstance], res);
+  const result = await executeAndEndSet500OnError<{ userId: string }[]>(
+    query,
+    [quizId, courseId, courseInstance],
+    res
+  );
   if (!result) return;
-  return res.status(200).json(result);
+  const people = await getPeople(result.map((r) => r.userId));
+  return res.status(200).json(
+    result.map(({ userId }) => {
+      const person = people.get(userId);
+      return { userId, fullName: person?.fullName ?? '', email: person?.email ?? '' };
+    })
+  );
 }

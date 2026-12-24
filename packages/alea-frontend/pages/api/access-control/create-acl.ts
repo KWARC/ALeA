@@ -6,8 +6,7 @@ import {
   executeAndEndSet500OnError,
   getUserIdOrSetError,
 } from '../comment-utils';
-
-
+import { unknownUserIds } from '../person-utils';
 
 export async function createAclOrSetError(
   acl: {
@@ -34,6 +33,9 @@ export async function createAclOrSetError(
   }
   if (!(await validateMemberAndAclIds(memberUserIds, memberACLIds))) {
     return res.status(422).send('Invalid items');
+  }
+  if ((await unknownUserIds(memberUserIds)).length) {
+    return res.status(422).send({ message: 'Some members have no account.' });
   }
   const result = await executeAndEndSet500OnError(
     'INSERT INTO AccessControlList (id, description, updaterACLId, isOpen) VALUES (?, ?, ?, ?)',

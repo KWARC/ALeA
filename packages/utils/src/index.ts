@@ -10,3 +10,4 @@ export * from './lib/pairing';
 export * from './lib/user-rekey';
 export * from './lib/coalesce-runs';
 export * from './lib/account-gate';
+export * from './lib/people';

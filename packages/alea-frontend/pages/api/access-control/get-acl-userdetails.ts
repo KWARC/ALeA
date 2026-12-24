@@ -3,8 +3,8 @@ import { requireCurrentUserIsAclUpdater } from '../acl-utils/acl-common-utils';
 import {
   checkIfGetOrSetError,
   executeAndEndSet500OnError,
-  executeDontEndSet500OnError,
 } from '../comment-utils';
+import { getPeople } from '../person-utils';
 import { ACLMembership } from './acl-membership';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -28,17 +28,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (directMembers.length === 0) {
     return res.status(200).send([]);
   }
-  const placeholders = directMembers.map(() => '?').join(',');
-  const userInfoResults: { firstName: string; lastName: string; userId: string }[] =
-    await executeDontEndSet500OnError(
-      `select firstName, lastName, userId from userInfo where userId IN (${placeholders})`,
-      directMembers,
-      res
-    );
+  const people = await getPeople(directMembers);
   const result = directMembers.map((userId) => {
-    const userInfo = userInfoResults.find((record) => record.userId === userId);
-    const fullName = userInfo ? `${userInfo.firstName} ${userInfo.lastName}` : '';
-    return { fullName, userId };
+    const person = people.get(userId);
+    return { userId, fullName: person?.fullName ?? '', email: person?.email ?? '' };
   });
   res.status(200).send(result);
 }

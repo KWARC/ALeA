@@ -6,6 +6,7 @@ export interface SuggestionItem {
   name?: string;
   fullName?: string;
   userId?: string;
+  email?: string;
   description?: string;
 }
 
@@ -16,6 +17,9 @@ interface Props {
   setValues: (newValues: string[]) => void;
   chipLabel?: (value: string) => string;
   onTypingChange?: (isTyping: boolean) => void;
+  /** For people: only a suggestion (or its exact email) can be added, never free text. */
+  onlySuggestions?: boolean;
+  onSelect?: (item: SuggestionItem) => void;
   errorMessage?: string;
   size?: 'small' | 'medium';
   sx?: any;
@@ -28,6 +32,8 @@ export default function AclAutocompleteSelector({
   setValues,
   chipLabel = (x) => x,
   onTypingChange,
+  onlySuggestions,
+  onSelect,
   errorMessage = 'Invalid or duplicate entry',
   size = 'small',
   sx,
@@ -61,6 +67,15 @@ export default function AclAutocompleteSelector({
 
   const handleSelect = (item: any) => {
     if (!item) return;
+    if (onlySuggestions && typeof item === 'string') {
+      const typed = item.trim().toLowerCase();
+      item = suggestions.find((s) => s.email?.toLowerCase() === typed);
+      if (!item) {
+        setStatus('failure');
+        resetStatus();
+        return;
+      }
+    }
 
     const extracted = item.id || item.userId || (typeof item === 'string' ? item : null);
 
@@ -68,6 +83,7 @@ export default function AclAutocompleteSelector({
 
     if (!values.includes(extracted)) {
       setValues([...values, extracted]);
+      if (typeof item !== 'string') onSelect?.(item);
       setStatus('success');
     } else {
       setStatus('failure');
@@ -84,11 +100,13 @@ export default function AclAutocompleteSelector({
         size={size}
         freeSolo
         options={suggestions}
+        // The server has already filtered.
+        filterOptions={onlySuggestions ? (x) => x : undefined}
         getOptionLabel={(opt) =>
           typeof opt === 'string'
             ? opt
             : opt.fullName
-            ? `${opt.fullName} (${opt.userId})`
+            ? `${opt.fullName} (${opt.email || opt.userId})`
             : opt.description
             ? `${opt.id} (${opt.description})`
             : opt.name || opt.id
