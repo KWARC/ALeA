@@ -52,7 +52,7 @@ export const en = {
     logout: 'Logout',
     logIn: 'Log in',
     formerPasswordUsers:
-      '**Did you log in with an email address and password before?** Your old password no longer works. Register on the next page with the **same email address as before**, otherwise you start with an empty account. If that address ends in @fau.de, use the FAU login instead.',
+      '**Did you log in with an email address and password before?** Your old password no longer works. Register on the next page with the **same email address as before**, otherwise you start with an empty account. If that address ends in @fau.de, use the FAU login instead. Trouble signing in? Write to [achugh@sophize.com](mailto:achugh@sophize.com).',
     warning: 'Warning',
     logoutWarning: 'Logging out from FAU IdM-Portal will NOT log you out here.',
     notesHeader:

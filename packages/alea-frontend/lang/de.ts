@@ -51,7 +51,7 @@ export const de = {
     logout: 'Ausloggen',
     logIn: 'Einloggen',
     formerPasswordUsers:
-      '**Haben Sie sich bisher mit E-Mail-Adresse und Passwort angemeldet?** Ihr altes Passwort gilt nicht mehr. Registrieren Sie sich auf der nächsten Seite mit **derselben E-Mail-Adresse wie bisher**, sonst beginnen Sie mit einem leeren Konto. Endet die Adresse auf @fau.de, verwenden Sie stattdessen den FAU-Login.',
+      '**Haben Sie sich bisher mit E-Mail-Adresse und Passwort angemeldet?** Ihr altes Passwort gilt nicht mehr. Registrieren Sie sich auf der nächsten Seite mit **derselben E-Mail-Adresse wie bisher**, sonst beginnen Sie mit einem leeren Konto. Endet die Adresse auf @fau.de, verwenden Sie stattdessen den FAU-Login. Probleme beim Anmelden? Schreiben Sie an [achugh@sophize.com](mailto:achugh@sophize.com).',
     warning: 'Warnung',
     logoutWarning: 'Durch das Abmelden vom FAU IdM-Portal werden Sie hier NICHT abgemeldet.',
     notesHeader:

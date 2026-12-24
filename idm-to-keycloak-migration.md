@@ -293,8 +293,7 @@ Remove after the cutover, in this order. Do not delete before all affected users
      WHERE idmId IS NOT NULL AND idmId NOT LIKE 'fake\_%' AND email IS NOT NULL
        AND LOWER(email) NOT LIKE '%@fau.de';
     ```
-    The first was confirmed to find no accounts. The second is still to be run. Fake users are not audited
-    because they cease to exist.
+    Both find no accounts (checked in production). Fake users are not audited because they cease to exist.
 15. **LMP down means users stay blocked.** Because a user is blocked until `set-alias` succeeds, an LMP
     outage during the first days blocks every user who has not migrated yet. Check LMP availability before the
     cutover, and watch `userMigration` for rows stuck in `comments_rekeyed` or `grading_rekeyed`.
@@ -358,16 +357,19 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 
 ### B. Already done in the code
 
-| ID | Status | Task | Notes |
+A record of code written before section C. **Nothing here is a task of its own**; the last column says when each
+piece is used.
+
+| ID | Status | What exists | When it is used |
 | --- | --- | --- | --- |
-| B1 | ✅ | Verify the Keycloak JWT in ALeA (issuer, audience, JWKS) | Works on staging. Env: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION` |
-| B2 | ✅ | Split public routes into `/api-public/*` (proxy prefix scheme) | Committed locally on `main`, **not pushed** |
-| B3 | ✅ | Remove the unused concept-position feature | Committed locally |
-| B4 | ⏳ | `userMigration` table: schema and migration `20261218120000_add_user_migration` | Written; applied to a local dev DB only |
-| B5 | ⏳ | Shared re-key `userIdRekey.ts` (direction-agnostic) | Written, **not run** |
-| B6 | ⏳ | `checkKeycloakMigration.ts` (failure report) | Written, **not run** |
-| B7 | ⏳ | `reverseKeycloakMigration.ts` (rollback, dry run by default) | Written, **not run** |
-| B8 | ⏳ | Debug logging for the staging 403 (`auth-debug.ts`, lines marked `AUTH-DEBUG-LOG`) | Remove before the cutover. Steps are in the file header |
+| B1 | ✅ | Verification of the Keycloak token (issuer, audience, JWKS). Env: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION` | On every request, automatically |
+| B2 | ✅ | Public routes split into `/api-public/*`. On `main` and `keycloak` | On every request, automatically |
+| B3 | ✅ | Unused concept-position feature removed | Nothing to run |
+| B4 | ✅ | `userMigration` table: migration `20261218120000_add_user_migration` | Applied to production (F9) |
+| B5 | ✅ | Re-key of one person (`packages/utils/src/lib/user-rekey.ts`) | Automatically at a person's first login; also by the rollback script |
+| B6 | ✅ | `checkKeycloakMigration.ts`: lists stuck and blocked users; only reads | By hand, daily after the cutover (G2) |
+| B7 | ✅ | `reverseKeycloakMigration.ts`: rollback, dry run by default | By hand, **only** to roll back, until 6 Jan ([switchover](./idm-to-keycloak-switchover.md#rollback)) |
+| B8 | ⏳ | Debug logging for the staging 403 (`auth-debug.ts`, lines marked `AUTH-DEBUG-LOG`) | Temporary: remove after the cutover (G5) |
 
 ### C. ALeA code still to write (branch `keycloak`)
 
@@ -377,7 +379,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | C2 | ✅ | Email policy, checked centrally on every request from token claims: `EMAIL_UNVERIFIED`, `EMAIL_MUST_BE_FAU`, `EMAIL_MUST_NOT_BE_FAU`, 403 body with `correctionUrl`, no row created on violation. Enforced in `middleware.ts` (all `/api/`) and in token verification; blocked screen `EmailPolicyGuard`. Done and reviewed | |
 | C3 | ✅ | Pairing at first login: find the old row by verified email (old row must be `isVerified`), apply the checks in the [pairing rule](#pairing-rule) Done and reviewed (decision only, not called until C4) | C2 |
 | C4 | ✅ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) Done and reviewed (not called until C8) | Migration applied |
-| C5 | ✅ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) Done and reviewed (not called until C8). Re-key locking left as is (decided 24 Dec, see F10) | C4 |
+| C5 | ✅ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) Done and reviewed (not called until C8). Re-key locking left as is (decided 24 Dec, see G6) | C4 |
 | C6 | ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
 | C7 | ✅ | Refresh the in-memory ACL membership cache for the user after `done` Done and reviewed (not called until C8). Relies on production running ONE process with the in-memory cache (confirmed 24 Dec) | |
 | C8 | ✅ | Run the migration on the first request, make parallel requests wait, block with a clear message if it fails. Done and reviewed. `set-alias` fails until C6, and the userMigration table (F9) must exist, or users are blocked | C4 |
@@ -401,6 +403,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | D3 | ✅ | Failure injection: LMP unreachable after `grading_rekeyed`, crash between the comments DB and the grading DB |
 | D4 | ⬜ | Staging test with a real paired user end to end ([steps](#staging-test-d4)). Needs a Keycloak test user whose email matches a staging `userInfo` row |
 | D5 | ✅ | Rehearse rollback on a local DB: `KEYCLOAK_DB_TEST=1 npx jest -c packages/nodejs-scripts/jest.config.ts`. It refuses to run on a DB with migrations of its own. The dry run on the production snapshot ([switchover](./idm-to-keycloak-switchover.md)) is still to do |
+| D6 | ✅ | Token verification with real signatures (`keycloak-token.spec.ts`): forged, expired, wrong issuer or audience and unsigned tokens are rejected. A token must carry an expiry |
 
 #### Staging test (D4)
 
@@ -431,25 +434,23 @@ Until LMP's `set-alias` exists (C6), set `KEYCLOAK_SKIP_SET_ALIAS=1` on staging.
 
 | ID | Status | Task | Owner |
 | --- | --- | --- | --- |
-| F1 | ⏳ | Run the email audit queries ([problem 14](#problems-and-risks)) on production. Password accounts with `@fau.de`: none. IdM accounts with another domain: to be run | dev |
-| F2 | ⬜ | Keep `/collect-email` and the CSV email fill running until the cutover (the only source of verified emails) | dev |
-| F3 | ⬜ | Announce to users: sign in through Keycloak, password users set a new password, `@fau.de` password accounts must use FAU SSO, the support address `achugh@sophize.com` | product |
-| F4 | ⬜ | Dry run on a snapshot of both production databases: pair a sample, time one re-key, compare counts, test resume at every status | dev |
-| F5 | ⬜ | Check LMP availability ([problem 15](#problems-and-risks)) | dev |
-| F6 | ⬜ | Full backup of the comments DB and the grading DB | admin |
-| F7 | ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` (they log email and IP addresses). After the staging test (D4) passes, before the cutover | dev |
-| F8 | ⬜ | Push the `/api-public` split and make sure `main` and `keycloak` both contain it; merge `main` into `keycloak`; start the code freeze | dev |
-| F9 | ⬜ | Apply migration `20261218120000_add_user_migration` to production (additive, safe for `main`) | dev |
-| F10 | ⬜ | Instructors announce early, several times: sign in at least 2 days before a quiz, or you cannot take it. A first sign-in locks all of `grading` while that user is re-keyed, so first sign-ins must not pile up during a quiz | instructors |
+| F1 | ✅ | Run the email audit queries ([problem 14](#problems-and-risks)) on production. Both find no accounts | dev |
+| F4 | ⛔ | Dry run on a snapshot of both production databases: pair a sample, time one re-key, compare counts, test resume at every status. ⛔ No snapshot available for now | dev |
+| F8 | ⏳ | Push `keycloak` and start the code freeze. (`/api-public` is on both branches and `main` is merged into `keycloak`) | dev |
+| F9 | ✅ | Apply migration `20261218120000_add_user_migration` to production (additive, safe for `main`) | dev |
+
+Until the cutover, keep `/collect-email` and the CSV email fill running. They are the only source of verified emails.
 
 ### G. Cutover and after
 
 | ID | Status | Task |
 | --- | --- | --- |
-| G1 | ⬜ | Cutover in the maintenance window ([switchover](./idm-to-keycloak-switchover.md#cutover-maintenance-window)) |
+| G1 | ⬜ | Cutover in the maintenance window ([switchover](./idm-to-keycloak-switchover.md#cutover-maintenance-window)). First check that LMP is up ([problem 15](#problems-and-risks)) and take a full backup of the comments DB and the grading DB |
 | G2 | ⬜ | Run `checkKeycloakMigration.ts` daily at first, retry stuck users, work through `conflict` rows with support |
 | G3 | ⬜ | At the rollback deadline: merge `keycloak` into `main` |
 | G4 | ⬜ | Cleanup release: drop `cdiId`, `unverifiedUsers`, password columns, old routes and scripts. Delete `fake_*` rows |
+| G5 | ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` (they log email and IP addresses, also in production until then) |
+| G6 | ⬜ | Instructors announce after the winter break (after 7 Jan 2027), several times: sign in at least 2 days before a quiz, or you cannot take it. A first sign-in locks all of `grading` while that user is re-keyed, so first sign-ins must not pile up during a quiz |
 
 ### Critical path
 

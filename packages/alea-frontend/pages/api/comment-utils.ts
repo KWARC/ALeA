@@ -185,6 +185,7 @@ export async function getJwtUserInfo(req: NextApiRequest): Promise<UserInfo | un
       issuer,
       audience,
       algorithms: ['RS256'],
+      requiredClaims: ['exp'],
       clockTolerance: 60,
     });
     // Email policy: a violating user is nobody to the server, so no row is ever created for them.
