@@ -319,97 +319,109 @@ None at the moment. Q3, Q8, Q10 and Q15 were answered on 18 Dec 2026 (see [Decis
 
 ## Task list
 
-Status as of 18 Dec 2026. Legend: ✅ done, ⏳ in progress or written but untested, ⬜ to do (not started), ⛔ blocked (the
+Status as of 24 Dec 2026. Each task has an ID (A1, B3, C2, ...). Refer to tasks by it. Legend: ✅ done, ⏳ in progress or written but untested, ⬜ to do (not started), ⛔ blocked (the
 blocker is named in the row). "Owner" is who has to act.
+
+### Key dates
+
+| Date | Event |
+| --- | --- |
+| **27 Dec 2026** | Cutover (maintenance window, `keycloak` branch deployed) |
+| **6 Jan 2027** | End of the rollback window. `keycloak` is merged into `main`. Cleanup release (schema drops) after that |
+
+Code freeze for unrelated changes: until the merge on 6 Jan (start date to be confirmed).
 
 ### A. Decisions and documents
 
-| Status | Task | Owner | Notes |
-| --- | --- | --- | --- |
-| ✅ | Design: identity model, pairing rule, data option (live re-key), email policy | dev + product | This document |
-| ✅ | All questions Q1 to Q15 answered | product | [Decisions](#decisions-18-dec-2026) |
-| ✅ | Runbook with branch strategy and rollback | dev | [switchover](./idm-to-keycloak-switchover.md) |
-| ⬜ | Decide the date after which rollback is no longer offered | product | Needed before the cutover |
-| ⬜ | Review these documents with the LMP and Keycloak owners | dev | |
+**Complete.**
+
+| ID | Status | Task | Owner | Notes |
+| --- | --- | --- | --- | --- |
+| A1 | ✅ | Design: identity model, pairing rule, data option (live re-key), email policy | dev + product | This document |
+| A2 | ✅ | All questions Q1 to Q15 answered | product | [Decisions](#decisions-18-dec-2026) |
+| A3 | ✅ | Runbook with branch strategy and rollback | dev | [switchover](./idm-to-keycloak-switchover.md) |
+| A4 | ✅ | Dates fixed: **cutover on 27 Dec 2026**, **no rollback after 6 Jan 2027** (merge `keycloak` into `main` then) | product | See [Key dates](#key-dates) |
+| A5 | ✅ | Review of these documents | dev | Done |
 
 ### B. Already done in the code
 
-| Status | Task | Notes |
-| --- | --- | --- |
-| ✅ | Verify the Keycloak JWT in ALeA (issuer, audience, JWKS) | Works on staging. Env: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION` |
-| ✅ | Split public routes into `/api-public/*` (proxy prefix scheme) | Committed locally on `main`, **not pushed** |
-| ✅ | Remove the unused concept-position feature | Committed locally |
-| ⏳ | `userMigration` table: schema and migration `20261218120000_add_user_migration` | Written, **not applied** to any database |
-| ⏳ | Shared re-key `userIdRekey.ts` (direction-agnostic) | Written, **not run** |
-| ⏳ | `checkKeycloakMigration.ts` (failure report) | Written, **not run** |
-| ⏳ | `reverseKeycloakMigration.ts` (rollback, dry run by default) | Written, **not run** |
-| ⏳ | Debug logging for the staging 403 (`auth-debug.ts`, lines marked `AUTH-DEBUG-LOG`) | Remove before the cutover. Steps are in the file header |
+| ID | Status | Task | Notes |
+| --- | --- | --- | --- |
+| B1 | ✅ | Verify the Keycloak JWT in ALeA (issuer, audience, JWKS) | Works on staging. Env: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION` |
+| B2 | ✅ | Split public routes into `/api-public/*` (proxy prefix scheme) | Committed locally on `main`, **not pushed** |
+| B3 | ✅ | Remove the unused concept-position feature | Committed locally |
+| B4 | ⏳ | `userMigration` table: schema and migration `20261218120000_add_user_migration` | Written, **not applied** to any database |
+| B5 | ⏳ | Shared re-key `userIdRekey.ts` (direction-agnostic) | Written, **not run** |
+| B6 | ⏳ | `checkKeycloakMigration.ts` (failure report) | Written, **not run** |
+| B7 | ⏳ | `reverseKeycloakMigration.ts` (rollback, dry run by default) | Written, **not run** |
+| B8 | ⏳ | Debug logging for the staging 403 (`auth-debug.ts`, lines marked `AUTH-DEBUG-LOG`) | Remove before the cutover. Steps are in the file header |
 
 ### C. ALeA code still to write (branch `keycloak`)
 
-| Status | Task | Depends on |
-| --- | --- | --- |
-| ⬜ | Switch `userId` to the token `sub` in `getUserInfo` / `getJwtUserInfo` and drop the `cdi`/`fake` branches | |
-| ⬜ | Email policy, checked centrally on every request from token claims: `EMAIL_UNVERIFIED`, `EMAIL_MUST_BE_FAU`, `EMAIL_MUST_NOT_BE_FAU`, 403 body with `correctionUrl`, no row created on violation | |
-| ⬜ | Pairing at first login: find the old row by verified email (old row must be `isVerified`), apply the checks in the [pairing rule](#pairing-rule) | Email policy |
-| ⬜ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) | Migration applied |
-| ⬜ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) | Lock |
-| ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
-| ⬜ | Refresh the in-memory ACL membership cache for the user after `done` | |
-| ⬜ | Block with a retryable 503 and a clear message until the status is `done` | State machine |
-| ⬜ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token) | Email policy |
-| ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
-| ⬜ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message | Email policy, correction URL |
-| ⬜ | Frontend: login/logout use the Keycloak proxy endpoints. Remove the login, signup, reset-password pages | |
-| ⬜ | Admin and grading UIs: show name and email instead of ids, search users by name or email, store the `sub` on grants ([problems 1 and 2](#problems-and-risks)) | |
-| ⬜ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)) | |
-| ⛔ | Remove obsolete code, routes and schema ([What becomes obsolete](#what-becomes-obsolete)) | ⛔ Only after the permanent merge. Schema drops are a separate release |
-| ⬜ | Public routes that need the user (mixed routes) | See [problem 10](#problems-and-risks) |
+| ID | Status | Task | Depends on |
+| --- | --- | --- | --- |
+| C1 | ✅ | Switch `userId` to the token `sub` in `getUserInfo` / `getJwtUserInfo` and drop the `cdi`/`fake` branches. Done and reviewed (also removed `idm-set-email.ts` and `public/verify-email.ts`) | |
+| C2 | ⬜ | Email policy, checked centrally on every request from token claims: `EMAIL_UNVERIFIED`, `EMAIL_MUST_BE_FAU`, `EMAIL_MUST_NOT_BE_FAU`, 403 body with `correctionUrl`, no row created on violation | |
+| C3 | ⬜ | Pairing at first login: find the old row by verified email (old row must be `isVerified`), apply the checks in the [pairing rule](#pairing-rule) | C2 |
+| C4 | ⬜ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) | Migration applied |
+| C5 | ⬜ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) | C4 |
+| C6 | ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
+| C7 | ⬜ | Refresh the in-memory ACL membership cache for the user after `done` | |
+| C8 | ⬜ | Block with a retryable 503 and a clear message until the status is `done` | C4 |
+| C9 | ⬜ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token) | C2 |
+| C10 | ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
+| C11 | ⬜ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message | C2, E5 |
+| C12 | ⬜ | Frontend: login/logout use the Keycloak proxy endpoints. Remove the login, signup, reset-password pages | |
+| C13 | ⬜ | Admin and grading UIs: show name and email instead of ids, search users by name or email, store the `sub` on grants ([problems 1 and 2](#problems-and-risks)) | |
+| C14 | ⬜ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)) | |
+| C15 | ⛔ | Remove obsolete code, routes and schema ([What becomes obsolete](#what-becomes-obsolete)) | ⛔ Only after the permanent merge. Schema drops are a separate release |
+| C16 | ⬜ | Public routes that need the user (mixed routes) | See [problem 10](#problems-and-risks) |
+| C17 | ⏳ | **New (found while reading the code):** replace every "is this an IdM user" check that uses `idmId` or the id shape (`isFauId`, `userHasIdmAccount`) with the token's `eppn`. The job portal uses it to separate students (IdM) from recruiters (`register-recruiter`, `update-recruiter-profile`, `create-student-profile`, `check-user-registered-on-jp`). Backend and job portal done and reviewed. Still to do: `EditProfileDialog` and `packages/utils` (`needsCampusEmailCollect`, `isFauId`, `isFakeXxxId`). A uuid `userId` has no shape to test | C1 |
 
 ### D. Tests
 
-| Status | Task |
-| --- | --- |
-| ⬜ | Unit tests: email policy (all rows of the table, `eppn` edge cases), pairing rule, state machine transitions and resume |
-| ⬜ | Concurrency test: many parallel first requests for one `sub` provision exactly once |
-| ⬜ | Failure injection: LMP unreachable after `grading_rekeyed`, crash between the comments DB and the grading DB |
-| ⬜ | Staging test with a real paired user end to end (needs a Keycloak test user whose email matches a staging `userInfo` row) |
-| ⬜ | Rehearse rollback: migrate a sample, run `reverseKeycloakMigration.ts`, compare row counts per table |
+| ID | Status | Task |
+| --- | --- | --- |
+| D1 | ⬜ | Unit tests: email policy (all rows of the table, `eppn` edge cases), pairing rule, state machine transitions and resume |
+| D2 | ⬜ | Concurrency test: many parallel first requests for one `sub` provision exactly once |
+| D3 | ⬜ | Failure injection: LMP unreachable after `grading_rekeyed`, crash between the comments DB and the grading DB |
+| D4 | ⬜ | Staging test with a real paired user end to end (needs a Keycloak test user whose email matches a staging `userInfo` row) |
+| D5 | ⬜ | Rehearse rollback: migrate a sample, run `reverseKeycloakMigration.ts`, compare row counts per table |
 
 ### E. Other teams
 
-| Status | Task | Owner | Blocker / note |
-| --- | --- | --- | --- |
-| ⛔ | Expose `set-alias(oldId, newId)` on LMP (idempotent, 4xx on conflict) | LMP team | ⛔ Contract is agreed ([Q3](#decisions-18-dec-2026)). Confirm it is **deployed** |
-| ⛔ | LMP accepts Keycloak tokens (audience `learner-model`) and, during the rollback window, the old ones | LMP team | ⛔ |
-| ⬜ | Realm `kwarc-alea` in production: duplicate emails off, names required, self-registration and password reset on, email verification on | Keycloak owner | Promised ([Q8](#decisions-18-dec-2026)). Verify on the production realm |
-| ⬜ | Production audience mapper (`app-alea`) and the `eppn` mapper | Keycloak owner | |
-| ⛔ | The **email correction link** | Keycloak owner | ⛔ Waiting for the link. Placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL` until then |
-| ⬜ | Traefik: `/api/` behind ForwardAuth for production, anonymous API calls answer 401, `X-Auth-Request-Access-Token` forwarded, public prefix `/api-public/` unprotected | Admin | Verified on staging only |
-| ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION`, `NEXT_PUBLIC_EMAIL_CORRECTION_URL` | dev + admin | |
+| ID | Status | Task | Owner | Blocker / note |
+| --- | --- | --- | --- | --- |
+| E1 | ⛔ | Expose `set-alias(oldId, newId)` on LMP (idempotent, 4xx on conflict) | LMP team | ⛔ Contract is agreed ([Q3](#decisions-18-dec-2026)). Confirm it is **deployed** |
+| E2 | ⛔ | LMP accepts Keycloak tokens (audience `learner-model`) and, during the rollback window, the old ones | LMP team | ⛔ |
+| E3 | ⬜ | Realm `kwarc-alea` in production: duplicate emails off, names required, self-registration and password reset on, email verification on | Keycloak owner | Promised ([Q8](#decisions-18-dec-2026)). Verify on the production realm |
+| E4 | ⬜ | Production audience mapper (`app-alea`) and the `eppn` mapper | Keycloak owner | |
+| E5 | ⛔ | The **email correction link** | Keycloak owner | ⛔ Waiting for the link. Placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL` until then |
+| E6 | ⬜ | Traefik: `/api/` behind ForwardAuth for production, anonymous API calls answer 401, `X-Auth-Request-Access-Token` forwarded, public prefix `/api-public/` unprotected | Admin | Verified on staging only |
+| E7 | ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION`, `NEXT_PUBLIC_EMAIL_CORRECTION_URL` | dev + admin | |
 
 ### F. Before the cutover
 
-| Status | Task | Owner |
-| --- | --- | --- |
-| ⬜ | Run the email audit queries ([problem 14](#problems-and-risks)) on production | dev |
-| ⬜ | Keep `/collect-email` and the CSV email fill running until the cutover (the only source of verified emails) | dev |
-| ⬜ | Announce to users: sign in through Keycloak, password users set a new password, `@fau.de` password accounts must use FAU SSO, the support address `achugh@sophize.com` | product |
-| ⬜ | Dry run on a snapshot of both production databases: pair a sample, time one re-key, compare counts, test resume at every status | dev |
-| ⬜ | Check LMP availability ([problem 15](#problems-and-risks)) | dev |
-| ⬜ | Full backup of the comments DB and the grading DB | admin |
-| ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` | dev |
-| ⬜ | Push the `/api-public` split and make sure `main` and `keycloak` both contain it; merge `main` into `keycloak`; start the code freeze | dev |
-| ⬜ | Apply migration `20261218120000_add_user_migration` to production (additive, safe for `main`) | dev |
+| ID | Status | Task | Owner |
+| --- | --- | --- | --- |
+| F1 | ⬜ | Run the email audit queries ([problem 14](#problems-and-risks)) on production | dev |
+| F2 | ⬜ | Keep `/collect-email` and the CSV email fill running until the cutover (the only source of verified emails) | dev |
+| F3 | ⬜ | Announce to users: sign in through Keycloak, password users set a new password, `@fau.de` password accounts must use FAU SSO, the support address `achugh@sophize.com` | product |
+| F4 | ⬜ | Dry run on a snapshot of both production databases: pair a sample, time one re-key, compare counts, test resume at every status | dev |
+| F5 | ⬜ | Check LMP availability ([problem 15](#problems-and-risks)) | dev |
+| F6 | ⬜ | Full backup of the comments DB and the grading DB | admin |
+| F7 | ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` | dev |
+| F8 | ⬜ | Push the `/api-public` split and make sure `main` and `keycloak` both contain it; merge `main` into `keycloak`; start the code freeze | dev |
+| F9 | ⬜ | Apply migration `20261218120000_add_user_migration` to production (additive, safe for `main`) | dev |
 
 ### G. Cutover and after
 
-| Status | Task |
-| --- | --- |
-| ⬜ | Cutover in the maintenance window ([switchover](./idm-to-keycloak-switchover.md#cutover-maintenance-window)) |
-| ⬜ | Run `checkKeycloakMigration.ts` daily at first, retry stuck users, work through `conflict` rows with support |
-| ⬜ | At the rollback deadline: merge `keycloak` into `main` |
-| ⬜ | Cleanup release: drop `cdiId`, `unverifiedUsers`, password columns, old routes and scripts. Delete `fake_*` rows |
+| ID | Status | Task |
+| --- | --- | --- |
+| G1 | ⬜ | Cutover in the maintenance window ([switchover](./idm-to-keycloak-switchover.md#cutover-maintenance-window)) |
+| G2 | ⬜ | Run `checkKeycloakMigration.ts` daily at first, retry stuck users, work through `conflict` rows with support |
+| G3 | ⬜ | At the rollback deadline: merge `keycloak` into `main` |
+| G4 | ⬜ | Cleanup release: drop `cdiId`, `unverifiedUsers`, password columns, old routes and scripts. Delete `fake_*` rows |
 
 ### Critical path
 
