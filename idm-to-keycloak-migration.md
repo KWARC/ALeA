@@ -434,6 +434,7 @@ Until LMP's `set-alias` exists (C6), set `KEYCLOAK_SKIP_SET_ALIAS=1` on staging.
 | --- | --- | --- | --- |
 | F1 | ✅ | Run the email audit queries ([problem 14](#problems-and-risks)) on production. Both find no accounts | dev |
 | F4 | ⛔ | Dry run on a snapshot of both production databases: pair a sample, time one re-key, compare counts, test resume at every status. ⛔ No snapshot available for now | dev |
+| F6 | ✅ | Backup and restore [rehearsed](./database-backup/database-backup-and-restore.md) on staging (25 Dec): the `mariadb-backup` restore matched every ALeA table. A backup of production was also taken (549 MB, not restored) | admin |
 | F8 | ⏳ | Push `keycloak` and start the code freeze. (`/api-public` is on both branches and `main` is merged into `keycloak`) | dev |
 | F9 | ✅ | Apply migration `20261218120000_add_user_migration` to production (additive, safe for `main`) | dev |
 
@@ -443,7 +444,7 @@ Until the cutover, keep `/collect-email` and the CSV email fill running. They ar
 
 | ID | Status | Task |
 | --- | --- | --- |
-| G1 | ⬜ | Cutover in the maintenance window ([switchover](./idm-to-keycloak-switchover.md#cutover-maintenance-window)). First check that LMP is up ([problem 15](#problems-and-risks)) and take a full backup of the comments DB and the grading DB ([how](./database-backup/database-backup-and-restore.md)) |
+| G1 | ⬜ | Cutover in the maintenance window ([switchover](./idm-to-keycloak-switchover.md#cutover-maintenance-window)). First check that LMP is up ([problem 15](#problems-and-risks)) and take a fresh backup with `backup.sh` ([how](./database-backup/database-backup-and-restore.md)) |
 | G2 | ⬜ | Run `checkKeycloakMigration.ts` daily at first, retry stuck users, work through `conflict` rows with support |
 | G3 | ⬜ | At the rollback deadline: merge `keycloak` into `main` |
 | G4 | ⬜ | Cleanup release: drop `cdiId`, `unverifiedUsers`, password columns, old routes and scripts. Delete `fake_*` rows |
