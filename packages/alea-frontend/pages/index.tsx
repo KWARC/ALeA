@@ -129,7 +129,7 @@ export const BannerSection = ({ tight = false }: { tight?: boolean }) => {
           </Typography>
           <Box display="flex" gap={0.75} flexWrap="wrap">
             {!loggedIn && (
-              <Button variant="contained" color="primary" onClick={() => router.push('/signup')}>
+              <Button variant="contained" color="primary" onClick={() => router.push('/login')}>
                 {n.signUpNow}
               </Button>
             )}

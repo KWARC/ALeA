@@ -380,7 +380,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | C9 | ✅ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token). Done | C2 |
 | C10 | ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
 | C11 | ⏳ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2 and the "being migrated" / "needs support" screens with C8 | C2, E5 |
-| C12 | ⬜ | Frontend: login/logout use the Keycloak proxy endpoints. Remove the login, signup, reset-password pages | |
+| C12 | ✅ | Frontend: login/logout use the Keycloak proxy endpoints. `/login` is one button plus a note for former password users. Removed the signup, reset-password, forgot-password and verify pages and the old password routes. Logout is unchanged (see E8). Done and reviewed | |
 | C13 | ⬜ | Admin and grading UIs: show name and email instead of ids, search users by name or email, store the `sub` on grants ([problems 1 and 2](#problems-and-risks)) | |
 | C14 | ✅ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)). Done with C9 | |
 | C15 | ⛔ | Remove obsolete code, routes and schema ([What becomes obsolete](#what-becomes-obsolete)) | ⛔ Only after the permanent merge. Schema drops are a separate release |
@@ -408,6 +408,7 @@ Code freeze for unrelated changes: until the merge on 6 Jan (start date to be co
 | E5 | ⛔ | The **email correction link** | Keycloak owner | ⛔ Waiting for the link. Placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL` until then |
 | E6 | ⬜ | Traefik: `/api/` behind ForwardAuth for production, anonymous API calls answer 401, `X-Auth-Request-Access-Token` forwarded, public prefix `/api-public/` unprotected | Admin | Verified on staging only |
 | E7 | ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION`, `NEXT_PUBLIC_EMAIL_CORRECTION_URL` | dev + admin | |
+| E8 | ⬜ | **Logout:** `/oauth2/sign_out` leaves the Keycloak session alive, so the next "Log in" is silent (risk on shared computers; nobody can switch accounts). Ask about ending it, for example oauth2-proxy's `backend-logout-url` (7.6 or newer, untested) | Keycloak owner + admin | Decide before the cutover |
 
 ### F. Before the cutover
 

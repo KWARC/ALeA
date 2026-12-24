@@ -12,7 +12,6 @@ import {
   UpdateCommentStateRequest,
   UpdateQuestionStateRequest,
   UserInformation,
-  UserSignUpDetail,
 } from './comment';
 import { logoutAndGetToLoginPage } from './lmp';
 
@@ -197,43 +196,6 @@ export async function updateTrafficLightStatus(trafficStatus: boolean) {
 export async function updateSectionReviewStatus(showSectionReview: boolean) {
   cachedUserInformation = undefined;
   return await axios.post('/api/update-section-review-status', { showSectionReview });
-}
-
-export async function signUpUser(userDetail: UserSignUpDetail) {
-  return await axios.post('/api-public/signup', { userDetail });
-}
-
-export async function logInUser(userId: string, password: string) {
-  const response = await axios.post('/api-public/login', { userId, password });
-  return response.data;
-}
-
-export async function verifyEmail(email: string, verificationToken: string) {
-  invalidateUserInformationCache();
-  return await axios.post('/api-public/verify-email', { email, verificationToken });
-}
-
-export async function sendForgotEmail(email: string) {
-  return await axios.post('/api-public/send-forgot-email', { email });
-}
-
-export async function resetPassword(
-  email: string,
-  newPassword: string,
-  resetPasswordToken: string
-) {
-  return await axios.post('/api-public/reset-password', {
-    email,
-    newPassword,
-    resetPasswordToken,
-  });
-}
-
-export async function sendVerificationEmail(userId: string, verificationToken: string) {
-  return await axios.post('/api-public/send-verification-email', {
-    userId,
-    verificationToken,
-  });
 }
 
 export async function createBlogPost(

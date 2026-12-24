@@ -50,10 +50,9 @@ export const en = {
   login: {
     alreadyLoggedIn: 'You are already logged in.',
     logout: 'Logout',
-    fauLogin: 'Log in with FAU IdM',
-    loginWithEmail: 'Log in with EMAIL',
-    fakeLogin: 'Fake User Login',
-    fakeIdFormat: 'Fake id must be exactly 3 characters (e.g. abc).',
+    logIn: 'Log in',
+    formerPasswordUsers:
+      '**Did you log in with an email address and password before?** Your old password no longer works. Register on the next page with the **same email address as before**, otherwise you start with an empty account. If that address ends in @fau.de, use the FAU login instead.',
     warning: 'Warning',
     logoutWarning: 'Logging out from FAU IdM-Portal will NOT log you out here.',
     notesHeader:
@@ -431,31 +430,6 @@ export const en = {
     showHomeworkStatistics: 'Show homework statistics',
     editHomework: 'Edit homework',
     deleteHomework: 'Delete homework',
-  },
-  logInSystem: {
-    reset404: 'User not found.',
-    reset409: 'Password reset token not set.',
-    reset400: 'Invalid token',
-    reset410: 'Password reset link has expired.',
-    reset200: 'Password updated successfully.',
-    passwordConfirm: 'Password and Confirm Password should be the same',
-    passwordRegex:
-      'Password must contain at least one uppercase letter, one lowercase letter, one digit, and be at least 8 characters long',
-    invalidEmail: 'Invalid email address',
-    signUpEmail: 'Sign up to ALᴇA with your email address',
-    signUp: 'SIGN UP',
-    alreadyAccount: 'Already have an account?',
-    logIn: 'Log in',
-    link: 'Link',
-    verify200: 'Email Verified Successfully.',
-    verify400: 'Invalid userId or verification token',
-    signUp200: 'User Created Successfully',
-    signUp400: 'Email already exists',
-    verifcationMessage:
-      'Your email awaits verification. Tap the button to initiate the process and receive the verification email.',
-    sendVerifcationBtn: 'Send Verification Email',
-    verificationEmail: 'Verification email sent successfully',
-    somethingWentWrong: 'Something went wrong please try again',
   },
   accountBlock: {
     pendingTitle: 'Your account is being moved',

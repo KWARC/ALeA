@@ -49,10 +49,9 @@ export const de = {
   login: {
     alreadyLoggedIn: 'Sie sind bereits eingeloggt.',
     logout: 'Ausloggen',
-    fauLogin: 'Melden Sie sich mit dem FAU-IdM an',
-    loginWithEmail: 'Melden Sie sich über E-Mail an',
-    fakeLogin: 'Fake-Anmeldung',
-    fakeIdFormat: 'Die Fake-Id muss genau 3 Zeichen haben, z. B. abc.',
+    logIn: 'Einloggen',
+    formerPasswordUsers:
+      '**Haben Sie sich bisher mit E-Mail-Adresse und Passwort angemeldet?** Ihr altes Passwort gilt nicht mehr. Registrieren Sie sich auf der nächsten Seite mit **derselben E-Mail-Adresse wie bisher**, sonst beginnen Sie mit einem leeren Konto. Endet die Adresse auf @fau.de, verwenden Sie stattdessen den FAU-Login.',
     warning: 'Warnung',
     logoutWarning: 'Durch das Abmelden vom FAU IdM-Portal werden Sie hier NICHT abgemeldet.',
     notesHeader:
@@ -407,31 +406,6 @@ export const de = {
     showHomeworkStatistics: 'Hausaufgabenstatistik anzeigen',
     editHomework: 'Hausaufgaben bearbeiten',
     deleteHomework: 'Hausaufgaben löschen',
-  },
-  logInSystem: {
-    reset404: 'Benutzer nicht gefunden.',
-    reset409: 'Passwort-Zurücksetzungs-Token nicht festgelegt.',
-    reset400: 'Ungültiges Token',
-    reset410: 'Der Link zum Zurücksetzen des Passworts ist abgelaufen.',
-    reset200: 'Passwort erfolgreich aktualisiert.',
-    passwordConfirm: 'Passwort und Bestätigungspasswort müssen übereinstimmen',
-    passwordRegex:
-      'Das Passwort muss mindestens einen Großbuchstaben, einen Kleinbuchstaben und eine Ziffer enthalten und mindestens acht Zeichen lang sein',
-    invalidEmail: 'Ungültige E-Mail-Adresse',
-    signUpEmail: 'Melden Sie sich mit Ihrer E-Mail-Adresse bei ALᴇA an',
-    signUp: 'Registrieren',
-    alreadyAccount: 'Sie haben bereits ein Konto?',
-    logIn: 'Einloggen',
-    link: 'Verknüpfen',
-    verify200: 'E-Mail erfolgreich verifiziert.',
-    verify400: 'Ungültige Benutzer-ID oder Verifizierungstoken.',
-    signUp200: 'Benutzer erfolgreich erstellt.',
-    signUp400: 'E-Mail existiert bereits.',
-    verifcationMessage:
-      'Ihre E-Mail muss noch bestätigt werden Bestätigung. Klicken Sie auf die Schaltfläche, um den Vorgang zu starten und die Bestätigungs-E-Mail zu erhalten',
-    sendVerifcationBtn: 'Verifizierung-E-Mail senden',
-    verificationEmail: 'Verifizierungs-E-Mail erfolgreich gesendet',
-    somethingWentWrong: 'Etwas ist schiefgegangen. Bitte versuchen Sie es erneut.',
   },
   accountBlock: {
     pendingTitle: 'Ihr Konto wird umgezogen',

@@ -23,7 +23,6 @@ const IDM_ALLOWLIST = [
   '/cross-domain-auth',
   '/api-public/cross-domain-auth',
   '/logout',
-  '/verify',
 ];
 
 const INSTITUTION_SET = new Set(Object.keys(UniversityDetail).map((c) => c.toLowerCase()));
