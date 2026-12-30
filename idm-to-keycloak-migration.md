@@ -110,7 +110,7 @@ independent; and a single key space is what decision 2 asks for.
 
 ### Migration steps (decided: option 1)
 
-**Order: ALeA re-keys first, then** `set-alias`**. ALeA is blocked for that user until both have finished.**
+**Order: ALeA re-keys first, then `set-alias`. ALeA is blocked for that user until both have finished.**
 Make every step idempotent and keep the progress of every user in a new table
 `userMigration(oldId PK, keycloakId UNIQUE, status, attempts, lastError, startedAt, updatedAt)`.
 
@@ -224,11 +224,11 @@ Remove after the cutover, in this order. Do not delete before all affected users
 `EditProfileDialog` email editing for IdM users.
 - **Code and flags:** `NEXT_PUBLIC_CDI_AUTH` and `isCdiAuthEnabled()`, the `cdi` and `fake` branches in
 `getUserInfo` / `findUserInfoRowForLms`, `persistUserInfoFromJwt`, `isFauId`, `isFakeXxxId`.
-- **Scripts (**`packages/nodejs-scripts/src`**):** `rewriteIdmUsersFromMapping.ts`,
+- **Scripts (`packages/nodejs-scripts/src`):** `rewriteIdmUsersFromMapping.ts`,
 `summarizeIdmRewriteReport.ts`, `checkIdmEmailMappingCoverage.ts`. The column list for the live re-key is
 now in `packages/utils/src/lib/user-rekey.ts`.
-- **Data:** existing `fake_`* rows are not migrated. They can be deleted after the cutover (a small script in the
-style of `wipeAnonAccounts`). The fake issuer used for **local development only** (`/oauth2/`* fake) is a
+- **Data:** existing `fake_*` rows are not migrated. They can be deleted after the cutover (a small script in the
+style of `wipeAnonAccounts`). The fake issuer used for **local development only** (`/oauth2/*` fake) is a
 developer tool and stays.
 - **Docs:** the sections of `email-as-userid-migration.md` about Phase 6 (the old rewrite).
 
@@ -307,7 +307,7 @@ cutover, and watch `userMigration` for rows stuck in `comments_rekeyed` or `grad
 | --- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Q1  | Is a full downtime acceptable?            | **Yes**, if needed. The cutover deployment runs in a maintenance window (backup, release, smoke test, open). The per-user re-key itself still happens at each user's first login, because the `sub` does not exist before that.                                                                                                                                                                                                                                                                                                                   |
 | Q2  | Which data option?                        | **Option 1**, live re-key at first login, for users with a valid email under the [email policy](#email-policy). A script reports re-key failures ([steps](#migration-steps-decided-option-1)).                                                                                                                                                                                                                                                                                                                                                    |
-| Q4  | Order of re-key and alias?                | **ALeA re-keys first, then** `set-alias`**.** ALeA is blocked for that user during the whole process. The status per user is stored in the database (`userMigration`).                                                                                                                                                                                                                                                                                                                                                                            |
+| Q4  | Order of re-key and alias?                | **ALeA re-keys first, then `set-alias`.** ALeA is blocked for that user during the whole process. The status per user is stored in the database (`userMigration`).                                                                                                                                                                                                                                                                                                                                                                            |
 | Q5  | Self-service "claim my old account" flow? | **No. Support only.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Q6  | `eppn` present but not `@fau.de`?         | **Not a FAU IdM user.** Treated as a non-FAU account: the same rule as for accounts without `eppn` (email must not end in `@fau.de`).                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Q7  | Import bcrypt password users?             | **No. Password reset.** The old bcrypt hashes are never used after the migration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
