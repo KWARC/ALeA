@@ -6,3 +6,4 @@ NEXT_PUBLIC_LMP_URL=https://lms-staging.kwarc.info
 KEYCLOAK_ISSUER=https://keycloak.kwarc.info/realms/kwarc-alea
 KEYCLOAK_AUDIENCE=app-alea
 # KEYCLOAK_JWKS_URL defaults to $KEYCLOAK_ISSUER/protocol/openid-connect/certs
+# ALEA_BACKEND_CLIENT_SECRET=  (server only: the secret of the Keycloak client alea-backend, never commit it)

@@ -1,4 +1,7 @@
-import { serviceTokenProvider } from './keycloakServiceToken';
+/**
+ * @jest-environment node
+ */
+import { serviceTokenProvider } from './keycloak-service-token';
 
 let fetchMock: jest.SpyInstance;
 const answer = (body: object) => ({ ok: true, json: async () => body }) as Response;

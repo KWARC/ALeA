@@ -62,7 +62,7 @@ Keycloak and infrastructure (owner: Keycloak admin):
 5. The **email correction link**: <https://keycloak.kwarc.info/realms/kwarc-alea/account/>. It is hard-coded in the app.
 
 LMP:
-6. LMP accepts Keycloak tokens (audience `learner-model`) and offers `set-alias` (old id, new id; idempotent; 4xx on conflict). Its contract is
+6. LMP accepts Keycloak tokens (audience `learner-model`) and offers `set-mapping` (`oldId`, `newId`; idempotent; 4xx on conflict), called as the Keycloak client `alea-backend`. Its contract is
    [Q3](./idm-to-keycloak-migration.md#decisions-18-dec-2026).
 
 ALeA (this repo):

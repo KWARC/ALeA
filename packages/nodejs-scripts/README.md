@@ -21,7 +21,7 @@ The dry run shows whether saved sync progress would be created or reused. It cou
 
 ## Live configuration
 
-- The sync posts to `/lmp/input/events` on `NEXT_PUBLIC_LMP_URL`. The script signs in as a Keycloak service account: set `KEYCLOAK_ISSUER`, `LMP_SYNC_CLIENT_ID` and `LMP_SYNC_CLIENT_SECRET` (never commit the secret). The client needs "Service accounts roles" only and the audience `learner-model`. Verify that LMP lets this client (`azp`) write events for the learner named in each one.
+- The sync posts to `/lmp/input/events` on `NEXT_PUBLIC_LMP_URL`. The script signs in as the Keycloak service account `alea-backend`: set `KEYCLOAK_ISSUER` and `ALEA_BACKEND_CLIENT_SECRET` (never commit the secret). Verify that LMP attributes each event to the learner named in it.
 - Once learner attribution is verified, set `DRY_RUN` to `false` in `src/syncQuizResultsToLmp.ts` and rebuild the scripts to enable live delivery.
 - Set `LMP_QUIZ_RELEASE_FROM` to the earliest feedback release date or timestamp to include in the live rollout. Set `LMP_QUIZ_INFO_DIR` to a private, persistent directory. It defaults to `LMPquizInfo` in the workspace and stores one `<quizId>.json` per quiz.
 - Supply the usual `MYSQL_*` settings and the quiz directory through the launch environment or the local env files. Set the scheduler's timezone to `Asia/Kolkata` and run at 8 a.m. IST.

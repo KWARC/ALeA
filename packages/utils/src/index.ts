@@ -6,6 +6,7 @@ export * from './lib/universities';
 export * from './lib/university-terms';
 export * from './lib/utils';
 export * from './lib/email-policy';
+export * from './lib/keycloak-service-token';
 export * from './lib/pairing';
 export * from './lib/user-rekey';
 export * from './lib/coalesce-runs';

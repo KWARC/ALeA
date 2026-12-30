@@ -1,5 +1,8 @@
+/** ALeA's own Keycloak client, for calls that are not made on behalf of a logged-in learner. */
+export const ALEA_BACKEND_CLIENT_ID = 'alea-backend';
+
 /**
- * Access token of a Keycloak service account, for scripts that run without a user (client credentials).
+ * Access token of a Keycloak service account (client credentials). Server side only.
  * Tokens are short-lived, so ask before every request: a cached one is reused until shortly before expiry.
  */
 export function serviceTokenProvider(issuer: string, clientId: string, clientSecret: string) {

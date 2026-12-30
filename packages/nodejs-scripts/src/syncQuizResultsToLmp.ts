@@ -6,13 +6,13 @@ import {
 } from '@alea/node-utils';
 import { getQuizPhase } from '@alea/quiz-utils';
 import { ALL_DIMENSIONS, Phase, ProblemAnswerEvent, QuizWithStatus } from '@alea/spec';
+import { ALEA_BACKEND_CLIENT_ID, serviceTokenProvider } from '@alea/utils';
 import { config as loadEnv } from 'dotenv';
 import { convert } from 'html-to-text';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mysql from 'serverless-mysql';
-import { serviceTokenProvider } from './keycloakServiceToken';
 import { countEventStatuses, quizLmpTrackingFiles, QuizTracking } from './quizLmpTrackingFile';
 
 const DRY_RUN = true;
@@ -52,13 +52,17 @@ function deliveryConfig(): Delivery {
   if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password) {
     throw new Error('NEXT_PUBLIC_LMP_URL must be an HTTP(S) URL without credentials');
   }
-  const { KEYCLOAK_ISSUER, LMP_SYNC_CLIENT_ID, LMP_SYNC_CLIENT_SECRET } = process.env;
-  if (!KEYCLOAK_ISSUER || !LMP_SYNC_CLIENT_ID || !LMP_SYNC_CLIENT_SECRET) {
-    throw new Error('Set KEYCLOAK_ISSUER, LMP_SYNC_CLIENT_ID and LMP_SYNC_CLIENT_SECRET');
+  const { KEYCLOAK_ISSUER, ALEA_BACKEND_CLIENT_SECRET } = process.env;
+  if (!KEYCLOAK_ISSUER || !ALEA_BACKEND_CLIENT_SECRET) {
+    throw new Error('Set KEYCLOAK_ISSUER and ALEA_BACKEND_CLIENT_SECRET');
   }
   return {
     endpoint: new URL('/lmp/input/events', base),
-    getToken: serviceTokenProvider(KEYCLOAK_ISSUER, LMP_SYNC_CLIENT_ID, LMP_SYNC_CLIENT_SECRET),
+    getToken: serviceTokenProvider(
+      KEYCLOAK_ISSUER,
+      ALEA_BACKEND_CLIENT_ID,
+      ALEA_BACKEND_CLIENT_SECRET
+    ),
   };
 }
 

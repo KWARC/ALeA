@@ -315,7 +315,7 @@ Remove after the cutover, in this order. Do not delete before all affected users
 | Q12 | When does old IdM login stop? | **In the same deployment** that starts Keycloak login. One shot, no overlap. |
 | Q13 | Email correction link? | **One link**: <https://keycloak.kwarc.info/realms/kwarc-alea/account/>, hard-coded as `EMAIL_CORRECTION_URL`. |
 | Q14 | Token refresh after correction? | **ALeA tells the user to sign out and sign in again.** |
-| Q3 | `set-alias` contract? | (a) It takes the **old id and the new id**. It does not need to know whether the old id is an IdM id or an email. (b) **Idempotent.** (c) Conflicts return a **4xx error code**. ALeA treats a 4xx as `conflict`: it records the response in `userMigration` and does not retry. (d) LMP handles existing data under the new id **internally**. ALeA does not need to care. |
+| Q3 | `set-alias` contract? | LMP calls it **`set-mapping`**, body `{ "oldId", "newId" }`, with a Bearer token of the Keycloak client `alea-backend`. It does not need to know whether the old id is an IdM id or an email. **Idempotent.** Conflicts return a **4xx error code**, which ALeA records as `conflict` and does not retry; 401, 403, 404, 405, 408 and 429 are retried, since they mean the call itself is wrong or must wait. LMP handles existing data under the new id **internally**. (This document keeps the name `set-alias`, as do the code's status records.) |
 | Q8 | Keycloak realm guarantees? | (a) Duplicate emails are **disallowed**. (b) The token **carries names**. (c) **Confirmed**: self-registration with email verification and password reset. (d) **No**, Keycloak cannot enforce the email policy. **ALeA's check is the only one.** |
 | Q10 | Grants for people who never logged in? | **They have no access until they log in** and their keycloak id exists. Wherever IdM ids were used, the keycloak id (uuid) is needed. See [problem 1](#problems-and-risks). |
 | Q15 | Support email address? | **achugh@sophize.com** |
@@ -379,7 +379,7 @@ piece is used.
 | C3 | ✅ | Pairing at first login: find the old row by verified email (old row must be `isVerified`), apply the checks in the [pairing rule](#pairing-rule) Done and reviewed (decision only, not called until C4) | C2 |
 | C4 | ✅ | Per-user lock (`GET_LOCK`) and `userMigration` state machine (`started`, `comments_rekeyed`, `grading_rekeyed`, `done`, `conflict`, `reversed`; a MySQL enum, `userMigration_status`) Done and reviewed (not called until C8) | Migration applied |
 | C5 | ✅ | Call `userIdRekey.ts` logic from the server (move the shared helper out of `nodejs-scripts` into a package both can import) Done and reviewed (not called until C8). Re-key locking left as is (decided 24 Dec, see G6) | C4 |
-| C6 | ⛔ | Call LMP `set-alias(oldId, newId)`: 4xx becomes `conflict` (no retry), network/5xx keeps the status and retries | ⛔ LMP endpoint available (see E) |
+| C6 | ✅ | Call LMP `set-mapping` as `alea-backend`: a conflict is not retried, other failures keep the status and retry. **Code only:** the path `lmp/set-mapping` is assumed, and it answered 404 on both LMP hosts on 30 Dec | E1 to verify |
 | C7 | ✅ | Refresh the in-memory ACL membership cache for the user after `done` Done and reviewed (not called until C8). Relies on production running ONE process with the in-memory cache (confirmed 24 Dec) | |
 | C8 | ✅ | Run the migration on the first request, make parallel requests wait, block with a clear message if it fails. Done and reviewed. `set-alias` fails until C6, and the userMigration table (F9) must exist, or users are blocked | C4 |
 | C9 | ✅ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token). Done | C2 |
@@ -404,7 +404,7 @@ piece is used.
 
 #### Staging test (D4)
 
-Until LMP's `set-alias` exists (C6), set `KEYCLOAK_SKIP_SET_ALIAS=1` on staging.
+Until LMP's `set-mapping` is deployed (E1), set `KEYCLOAK_SKIP_SET_ALIAS=1` on staging.
 
 1. Pick an existing staging user with comments, notes and a course role, and note their old id.
 2. Log in as them through Keycloak. Expect their comments, notes and role, and `done` in `userMigration`.
@@ -419,15 +419,15 @@ Until LMP's `set-alias` exists (C6), set `KEYCLOAK_SKIP_SET_ALIAS=1` on staging.
 
 | ID | Status | Task | Owner | Blocker / note |
 | --- | --- | --- | --- | --- |
-| E1 | ⛔ | Expose `set-alias(oldId, newId)` on LMP (idempotent, 4xx on conflict) | LMP team | ⛔ Contract is agreed ([Q3](#decisions-18-dec-2026)). Confirm it is **deployed** |
+| E1 | ⬜ | `set-mapping` on LMP (idempotent, 4xx on conflict) | LMP team | Body and authentication received. **Confirm the full path and that it is deployed** |
 | E2 | ⬜ | LMP accepts Keycloak tokens (audience `learner-model`) and, during the rollback window, the old ones | LMP team | The Keycloak docs say LMP expects `learner-model`. Verify with a real call on staging, and that `NEXT_PUBLIC_LMP_URL` points to that LMP |
 | E3 | ⬜ | Realm `kwarc-alea` in production: duplicate emails off, names required, self-registration and password reset on, email verification on | Keycloak owner | Promised ([Q8](#decisions-18-dec-2026)). Verify on the production realm |
 | E4 | ⬜ | Production audience mapper (`app-alea`) and the `eppn` mapper | Keycloak owner | |
 | E5 | ✅ | The **email correction link** | Keycloak owner | Received 30 Dec: <https://keycloak.kwarc.info/realms/kwarc-alea/account/>. Hard-coded as `EMAIL_CORRECTION_URL` |
 | E6 | ⬜ | Traefik: `/api/` behind ForwardAuth for production, anonymous API calls answer 401, `X-Auth-Request-Access-Token` forwarded, public prefix `/api-public/` unprotected | Admin | Verified on staging only |
-| E7 | ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION` | dev + admin | `_env.production` has no `KEYCLOAK_*` lines yet |
+| E7 | ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION`, `ALEA_BACKEND_CLIENT_SECRET` (never commit it) | dev + admin | `_env.production` has no `KEYCLOAK_*` lines yet |
 | E8 | ⬜ | **Logout:** `/oauth2/sign_out` leaves the Keycloak session alive, so the next "Log in" is silent (risk on shared computers; nobody can switch accounts). Ask about ending it, for example oauth2-proxy's `backend-logout-url` (7.6 or newer, untested) | Keycloak owner + admin | Decide before the cutover |
-| E9 | ⬜ | Service account for the quiz sync (audience `learner-model`); LMP lets it write events for other learners. Set `LMP_SYNC_CLIENT_ID` and `LMP_SYNC_CLIENT_SECRET` where the script runs | Keycloak owner + LMP team | Needed before the sync goes live (it is still a dry run) |
+| E9 | ✅ | Service account for calls without a learner (`set-mapping`, quiz sync): client `alea-backend`. Set `ALEA_BACKEND_CLIENT_SECRET` on the servers and where the sync runs | Keycloak owner | Received 30 Dec |
 
 ### F. Before the cutover
 
@@ -455,7 +455,7 @@ Until the cutover, keep `/collect-email` and the CSV email fill running. They ar
 
 ### Critical path
 
-The cutover is blocked by: the LMP `set-alias` endpoint, the
+The cutover is blocked by: confirming LMP's `set-mapping` endpoint, the
 Keycloak production realm settings, and the forward migration code (section C, the biggest piece of work).
 Everything in sections C and D can start now.
 
