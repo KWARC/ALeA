@@ -20,7 +20,7 @@ const DRY_RUN = true;
 const LOCK = 'syncQuizResultsToLmp';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REQUEST_INTERVAL_MS = 1_000;
-const REQUEST_TIMEOUT_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 const RESPONSE_LOG_INTERVAL_MS = 60_000;
 
 let syncInProgress = false;

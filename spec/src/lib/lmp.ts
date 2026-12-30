@@ -1,4 +1,3 @@
-import axios from 'axios';
 import { isFakeXxxSuffix } from '@alea/utils';
 import { LoType } from './flams';
 import type { CardsWithSmileys } from './next-api';

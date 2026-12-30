@@ -19,7 +19,12 @@ export function serviceTokenProvider(issuer: string, clientId: string, clientSec
     });
     if (!response.ok) throw new Error(`Keycloak refused the service account: HTTP ${response.status}`);
     const { access_token, expires_in } = await response.json();
-    cached = { token: access_token, expiresAt: Date.now() + (expires_in - 60) * 1000 };
+    if (typeof access_token !== 'string' || !access_token) {
+      throw new Error('Keycloak answered without an access token');
+    }
+    // A missing or non-numeric lifetime gives 0: the token is used once and not reused.
+    const reuseSeconds = Math.max(0, Number(expires_in) - 60) || 0;
+    cached = { token: access_token, expiresAt: Date.now() + reuseSeconds * 1000 };
     return cached.token;
   };
 }
