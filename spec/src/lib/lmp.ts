@@ -1,5 +1,6 @@
 import { isFakeXxxSuffix } from '@alea/utils';
 import { LoType } from './flams';
+import { getUserInformation } from './comments-api';
 import type { CardsWithSmileys } from './next-api';
 import { publicRouteRequest } from './public-route';
 
@@ -383,40 +384,16 @@ export function cleanupSmileyCognitiveValues(dim: SmileyCognitiveValues): Smiley
     Create: dim.Create || defaultSmiley,
   };
 }
-interface UserInfoLms {
-  user_id?: string;
-  given_name?: string;
-  sn?: string;
-  issued?: number;
-  cdiId?: string;
-  email?: string;
-  fakeId?: string;
-}
-
-export function lmpResponseToUserInfo(lmpRespData: UserInfoLms): UserInfo | undefined {
-  if (!lmpRespData) return undefined;
-  // Legacy LMS `getuserinfo` response (the old IdM `user_id`). Not the Keycloak identity: the server derives
-  // the user from the token (see packages/alea-frontend/pages/api/comment-utils.ts).
-  if (!lmpRespData.user_id) return undefined;
-  const givenName = lmpRespData.given_name ?? '';
-  const sn = lmpRespData.sn ?? '';
-  return {
-    userId: lmpRespData.user_id,
-    givenName,
-    sn,
-    fullName: `${givenName} ${sn}`.trim(),
-    issued: lmpRespData.issued ?? 0,
-  };
-}
-
-let cachedUserInfo: UserInfo | undefined = undefined;
-export async function getUserInfo() {
-  if (!cachedUserInfo) {
-    const v = await lmpRequest('auth', 'getuserinfo', 'GET', undefined);
-    if (!v) return undefined;
-    cachedUserInfo = lmpResponseToUserInfo(v);
+/** The logged-in user as the server knows them from the Keycloak token; `userId` is also the LMP learner id. */
+export async function getUserInfo(): Promise<UserInfo | undefined> {
+  try {
+    const { userId, firstName, lastName } = await getUserInformation();
+    const givenName = firstName ?? '';
+    const sn = lastName ?? '';
+    return { userId, givenName, sn, fullName: `${givenName} ${sn}`.trim(), issued: 0 };
+  } catch {
+    return undefined; // Not logged in, or the account is blocked.
   }
-  return cachedUserInfo;
 }
 
 export async function resetFakeUserData(persona: string) {
