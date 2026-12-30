@@ -17,7 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import { AuthProvider, UserProfile, getUserInformation, updateUserProfile } from '@alea/spec';
-import { Language } from '@alea/utils';
+import { EMAIL_CORRECTION_URL, Language } from '@alea/utils';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { getLocaleObject } from '../../lang/utils';
@@ -37,7 +37,6 @@ export function EditProfileDialog({ open, onClose, profileData, userId, onSave }
   const [error, setError] = useState('');
   const [hasChanges, setHasChanges] = useState(false);
   const [isFauUser, setIsFauUser] = useState(false);
-  const emailCorrectionUrl = process.env['NEXT_PUBLIC_EMAIL_CORRECTION_URL'];
 
   useEffect(() => {
     if (!open) return;
@@ -176,15 +175,10 @@ export function EditProfileDialog({ open, onClose, profileData, userId, onSave }
             disabled
             helperText={
               <>
-                Your email comes from your login account and cannot be changed here.
-                {emailCorrectionUrl && (
-                  <>
-                    {' '}
-                    <Link href={emailCorrectionUrl} target="_blank" rel="noopener">
-                      Correct it there
-                    </Link>
-                  </>
-                )}
+                Your email comes from your login account and cannot be changed here.{' '}
+                <Link href={EMAIL_CORRECTION_URL} target="_blank" rel="noopener">
+                  Correct it there
+                </Link>
               </>
             }
           />

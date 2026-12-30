@@ -52,11 +52,9 @@ export function EmailPolicyGuard({ children }: Readonly<{ children: React.ReactN
         )}
         <Typography paragraph>{t.signInAgain}</Typography>
         <Box display="flex" gap={1} flexWrap="wrap" mb={2}>
-          {correctionUrl && (
-            <Button variant="contained" href={correctionUrl} target="_blank" rel="noreferrer">
-              {t.correct}
-            </Button>
-          )}
+          <Button variant="contained" href={correctionUrl} target="_blank" rel="noreferrer">
+            {t.correct}
+          </Button>
           <Button variant="outlined" onClick={() => logout()}>
             {t.signOut}
           </Button>

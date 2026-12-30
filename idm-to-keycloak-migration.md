@@ -189,9 +189,9 @@ Plus the generic checks: `email` non-empty and `email_verified === true`. Otherw
   link. (This takes over the job of the old `EmailCollectGuard` and `/collect-email`.)
 - **Enforce centrally** on every request, from token claims only (no database access): the middleware answers
   `/api/` calls with the 403, and token verification (`getJwtUserInfo`) treats a violating user as nobody. A user cannot bypass it by changing the email in Keycloak after migration.
-- **The correction link** is **one link for both error codes**, provided by the Keycloak owner. Until it is
-  known, use the placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL=<EMAIL_CORRECTION_URL, provided by the Keycloak
-  owner>`. It is configuration, not hard-coded.
+- **The correction link** is **one link for both error codes**: the Keycloak account page,
+  <https://keycloak.kwarc.info/realms/kwarc-alea/account/>. It is hard-coded (`EMAIL_CORRECTION_URL`), since staging and
+  production share the realm.
 - **Message to the user:** after correcting the email at the link, ALeA tells the user to **sign out and sign in
   again**. (The token keeps the old email until it is refreshed, and Keycloak may require re-verification.)
 
@@ -313,7 +313,7 @@ Remove after the cutover, in this order. Do not delete before all affected users
 | Q9 | Fake users? | **They cease to exist.** |
 | Q11 | Production audience? | **Not a question.** It is `app-alea` in production and `app-alea-staging` on staging, set through the `KEYCLOAK_AUDIENCE` env var. Nothing to decide. |
 | Q12 | When does old IdM login stop? | **In the same deployment** that starts Keycloak login. One shot, no overlap. |
-| Q13 | Email correction link? | **One link**, provided by the Keycloak owner. Placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL` until then. |
+| Q13 | Email correction link? | **One link**: <https://keycloak.kwarc.info/realms/kwarc-alea/account/>, hard-coded as `EMAIL_CORRECTION_URL`. |
 | Q14 | Token refresh after correction? | **ALeA tells the user to sign out and sign in again.** |
 | Q3 | `set-alias` contract? | (a) It takes the **old id and the new id**. It does not need to know whether the old id is an IdM id or an email. (b) **Idempotent.** (c) Conflicts return a **4xx error code**. ALeA treats a 4xx as `conflict`: it records the response in `userMigration` and does not retry. (d) LMP handles existing data under the new id **internally**. ALeA does not need to care. |
 | Q8 | Keycloak realm guarantees? | (a) Duplicate emails are **disallowed**. (b) The token **carries names**. (c) **Confirmed**: self-registration with email verification and password reset. (d) **No**, Keycloak cannot enforce the email policy. **ALeA's check is the only one.** |
@@ -384,11 +384,10 @@ piece is used.
 | C8 | ✅ | Run the migration on the first request, make parallel requests wait, block with a clear message if it fails. Done and reviewed. `set-alias` fails until C6, and the userMigration table (F9) must exist, or users are blocked | C4 |
 | C9 | ✅ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token). Done | C2 |
 | C10 | ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
-| C11 | ✅ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2 and the "being migrated" / "needs support" screens with C8. The link button appears once `NEXT_PUBLIC_EMAIL_CORRECTION_URL` is set (E5, E7) | C2, E5 |
+| C11 | ✅ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2 and the "being migrated" / "needs support" screens with C8. | C2, E5 |
 | C12 | ✅ | Frontend: login/logout use the Keycloak proxy endpoints. `/login` is one button plus a note for former password users. Removed the signup, reset-password, forgot-password and verify pages and the old password routes. Logout is unchanged (see E8). Done and reviewed | |
 | C13 | ✅ | People are added by name or email (sys-admins: part of either; other managers: the exact email; never a typed id), member and excused lists show name and email, and the end-of-semester CSV has `name`, `email`, `fau_login` columns (`fau_login` only for accounts from before the cutover). Done and reviewed | |
 | C14 | ✅ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)). Done with C9 | |
-| C15 | ⛔ | Remove obsolete code, routes and schema ([What becomes obsolete](#what-becomes-obsolete)) | ⛔ Only after the permanent merge. Schema drops are a separate release |
 | C16 | ✅ | Public routes that need the user (comment reads, course info). Fixed on `keycloak` only: on `main` the IdM cookie reaches `/api-public/` | See [problem 10](#problems-and-risks) |
 | C17 | ✅ | Replace every "is this an IdM user" check that uses `idmId` or the id shape with the token's `eppn`; `isFauId` is deleted. In ALeA the email is now read-only (keycloak owns it) and FAU users' names are locked | C1 |
 
@@ -423,9 +422,9 @@ Until LMP's `set-alias` exists (C6), set `KEYCLOAK_SKIP_SET_ALIAS=1` on staging.
 | E2 | ⛔ | LMP accepts Keycloak tokens (audience `learner-model`) and, during the rollback window, the old ones | LMP team | ⛔ |
 | E3 | ⬜ | Realm `kwarc-alea` in production: duplicate emails off, names required, self-registration and password reset on, email verification on | Keycloak owner | Promised ([Q8](#decisions-18-dec-2026)). Verify on the production realm |
 | E4 | ⬜ | Production audience mapper (`app-alea`) and the `eppn` mapper | Keycloak owner | |
-| E5 | ⛔ | The **email correction link** | Keycloak owner | ⛔ Waiting for the link. Placeholder `NEXT_PUBLIC_EMAIL_CORRECTION_URL` until then |
+| E5 | ✅ | The **email correction link** | Keycloak owner | Received 30 Dec: <https://keycloak.kwarc.info/realms/kwarc-alea/account/>. Hard-coded as `EMAIL_CORRECTION_URL` |
 | E6 | ⬜ | Traefik: `/api/` behind ForwardAuth for production, anonymous API calls answer 401, `X-Auth-Request-Access-Token` forwarded, public prefix `/api-public/` unprotected | Admin | Verified on staging only |
-| E7 | ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION`, `NEXT_PUBLIC_EMAIL_CORRECTION_URL` | dev + admin | `_env.production` has no `KEYCLOAK_*` lines yet |
+| E7 | ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION` | dev + admin | `_env.production` has no `KEYCLOAK_*` lines yet |
 | E8 | ⬜ | **Logout:** `/oauth2/sign_out` leaves the Keycloak session alive, so the next "Log in" is silent (risk on shared computers; nobody can switch accounts). Ask about ending it, for example oauth2-proxy's `backend-logout-url` (7.6 or newer, untested) | Keycloak owner + admin | Decide before the cutover |
 
 ### F. Before the cutover
@@ -447,14 +446,14 @@ Until the cutover, keep `/collect-email` and the CSV email fill running. They ar
 | G1 | ⬜ | Cutover in the maintenance window ([switchover](./idm-to-keycloak-switchover.md#cutover-maintenance-window)). First check that LMP is up ([problem 15](#problems-and-risks)) and take a fresh backup with `backup.sh` ([how](./database-backup/database-backup-and-restore.md)) |
 | G2 | ⬜ | Run `checkKeycloakMigration.ts` daily at first, retry stuck users, work through `conflict` rows with support |
 | G3 | ⬜ | At the rollback deadline: merge `keycloak` into `main` |
-| G4 | ⬜ | Cleanup release: drop `cdiId`, `unverifiedUsers`, password columns, old routes and scripts. Delete `fake_*` rows |
+| G4 | ⬜ | Cleanup release, only after the permanent merge (G3): remove obsolete code, routes, scripts and schema ([What becomes obsolete](#what-becomes-obsolete)), such as `cdiId`, `unverifiedUsers` and the password columns. Schema drops are a separate release. Delete `fake_*` rows |
 | G5 | ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` (they log email and IP addresses, also in production until then) |
 | G6 | ⬜ | Instructors announce after the winter break (after 7 Jan 2027), several times: sign in at least 2 days before a quiz, or you cannot take it. A first sign-in locks all of `grading` while that user is re-keyed, so first sign-ins must not pile up during a quiz |
 | G7 | ⬜ | The other screens that still show ids (announcements, peer review, cheatsheets, quiz feedback, job portal, own profile header) |
 
 ### Critical path
 
-The cutover is blocked by: the LMP `set-alias` endpoint and Keycloak-token support, the correction link, the
+The cutover is blocked by: the LMP `set-alias` endpoint and Keycloak-token support, the
 Keycloak production realm settings, and the forward migration code (section C, the biggest piece of work).
 Everything in sections C and D can start now.
 

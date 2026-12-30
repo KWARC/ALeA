@@ -7,6 +7,9 @@ import { isFauDeEmail } from './utils';
 
 export const SUPPORT_EMAIL = 'achugh@sophize.com';
 
+/** Where users correct their email. Staging and production share the Keycloak realm, so there is one. */
+export const EMAIL_CORRECTION_URL = 'https://keycloak.kwarc.info/realms/kwarc-alea/account/';
+
 export const EMAIL_POLICY_CODES = [
   'EMAIL_UNVERIFIED',
   'EMAIL_MUST_BE_FAU',
@@ -20,7 +23,7 @@ export interface EmailPolicyError {
   code: EmailPolicyCode;
   message: string;
   email?: string;
-  correctionUrl?: string;
+  correctionUrl: string;
 }
 
 const MESSAGES: Record<EmailPolicyCode, string> = {
@@ -53,6 +56,6 @@ export function emailPolicyError(code: EmailPolicyCode, email?: unknown): EmailP
     code,
     message: MESSAGES[code],
     email: typeof email === 'string' ? email : undefined,
-    correctionUrl: process.env['NEXT_PUBLIC_EMAIL_CORRECTION_URL'] || undefined,
+    correctionUrl: EMAIL_CORRECTION_URL,
   };
 }

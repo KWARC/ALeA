@@ -59,8 +59,7 @@ Keycloak and infrastructure (owner: Keycloak admin):
 3. `eppn` mapper in the token.
 4. Traefik: `/api/` behind ForwardAuth, `X-Auth-Request-Access-Token` in `authResponseHeaders`, anonymous API
    calls answer 401 (not 302).
-5. The **email correction link**: one link, from the Keycloak owner. Put it in `NEXT_PUBLIC_EMAIL_CORRECTION_URL`
-   (placeholder until then).
+5. The **email correction link**: <https://keycloak.kwarc.info/realms/kwarc-alea/account/>. It is hard-coded in the app.
 
 LMP:
 6. LMP accepts Keycloak tokens (audience `learner-model`) and offers `set-alias` (old id, new id; idempotent; 4xx on conflict). Its contract is
