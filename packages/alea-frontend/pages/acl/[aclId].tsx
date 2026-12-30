@@ -12,6 +12,7 @@ import {
 import {
   getAcl,
   getAclUserDetails,
+  getUserSuggestions,
   getAllAclMembers,
   isMember,
   isUserMember,
@@ -19,6 +20,7 @@ import {
   hasAclAssociatedResources,
   getAllResourceActions,
 } from '@alea/spec';
+import { personLabel } from '@alea/utils';
 import EditIcon from '@mui/icons-material/Edit';
 import { Delete } from '@mui/icons-material';
 import { NextPage } from 'next';
@@ -137,7 +139,13 @@ const AclId: NextPage = () => {
 
   async function handleCheckUser() {
     try {
-      const res: boolean = await isMember(aclId, userIdInput);
+      const email = userIdInput.trim().toLowerCase();
+      const person = (await getUserSuggestions(email)).find((p) => p.email.toLowerCase() === email);
+      if (!person) {
+        setMembershipStatus(`No account with the email ${userIdInput}.`);
+        return;
+      }
+      const res: boolean = await isMember(aclId, person.userId);
       setMembershipStatus(
         res
           ? `${userIdInput} is a member of this ACL.`
@@ -333,7 +341,7 @@ const AclId: NextPage = () => {
             }}
           >
             <TextField
-              label="User ID"
+              label="Email"
               variant="outlined"
               size="small"
               value={userIdInput}
@@ -384,7 +392,7 @@ const AclId: NextPage = () => {
                       <ListItemText
                         primary={
                           <>
-                            {user.fullName === '' ? <i>unknown</i> : user.fullName} ({user.userId})
+                            {personLabel(user)}
                           </>
                         }
                       />
@@ -425,7 +433,7 @@ const AclId: NextPage = () => {
                       component="a"
                       sx={{ '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.04)' } }}
                     >
-                      <ListItemText primary={`${user.fullName} (${user.userId})`} />
+                      <ListItemText primary={personLabel(user)} />
                     </ListItem>
                     {index < allMemberNamesAndIds.length - 1 && <Divider />}
                   </React.Fragment>

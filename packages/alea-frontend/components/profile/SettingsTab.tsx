@@ -4,15 +4,12 @@ import { PersonaChooser } from '../../pages/login';
 
 export const SettingsTab = ({
   t,
-  l,
   trafficLightStatus,
   sectionReviewStatus,
   userInfo,
   persona,
-  isVerifiedUser,
   handleTrafficLight,
   handleSectionReviewStatus,
-  handleVerification,
   setPresetProfileName,
   resetFakeUserData,
 }) => {
@@ -99,12 +96,6 @@ export const SettingsTab = ({
                   {userInfo.userId.startsWith(ANON_USER_ID_PREFIX) ? 'Anonymous' : 'Registered'}
                 </strong>
               </Typography>
-
-              {!isVerifiedUser && !userInfo.userId.startsWith(ANON_USER_ID_PREFIX) && (
-                <Box sx={{ mt: 2, p: 2, bgcolor: 'warning.light', borderRadius: 1 }}>
-                  <Typography>{l.verifcationMessage}</Typography>
-                </Box>
-              )}
             </Box>
           </Card>
         </Box>

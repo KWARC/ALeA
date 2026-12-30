@@ -1,38 +1,8 @@
+import { COMMENT_PERSON_COLUMNS, isMissingTable, replaceInstructorId } from '@alea/utils';
 import type mysql from 'serverless-mysql';
 
 export type SqlDb = ReturnType<typeof mysql>;
 
-export const COMMENT_PERSON_COLUMNS: { table: string; column: string }[] = [
-  { table: 'Answer', column: 'userId' },
-  { table: 'Grading', column: 'checkerId' },
-  { table: 'comments', column: 'userId' },
-  { table: 'StudyBuddyUsers', column: 'userId' },
-  { table: 'StudyBuddyConnections', column: 'senderId' },
-  { table: 'StudyBuddyConnections', column: 'receiverId' },
-  { table: 'announcement', column: 'instructorId' },
-  { table: 'excused', column: 'userId' },
-  { table: 'homework', column: 'updaterId' },
-  { table: 'homeworkHistory', column: 'updaterId' },
-  { table: 'courseMetadata', column: 'updaterId' },
-  { table: 'semesterInfo', column: 'userId' },
-  { table: 'notifications', column: 'userId' },
-  { table: 'points', column: 'userId' },
-  { table: 'points', column: 'granterId' },
-  { table: 'updateHistory', column: 'ownerId' },
-  { table: 'updateHistory', column: 'updaterId' },
-  { table: 'CheatSheet', column: 'userId' },
-  { table: 'CheatSheet', column: 'uploadedByUserId' },
-  { table: 'CheatSheetHistory', column: 'uploadedByUserId' },
-  { table: 'CourseMaterials', column: 'uploadedBy' },
-  { table: 'BlogPosts', column: 'authorId' },
-  { table: 'studentProfile', column: 'userId' },
-  { table: 'recruiterProfile', column: 'userId' },
-  { table: 'jobApplication', column: 'applicantId' },
-  { table: 'jobApplicationAction', column: 'userId' },
-  { table: 'jobPost', column: 'createdByUserId' },
-  { table: 'orgInvitations', column: 'inviteruserId' },
-  { table: 'ACLMembership', column: 'memberUserId' },
-];
 
 export type RewriteSkipReason =
   | 'email_taken_by_other_account'
@@ -61,26 +31,12 @@ type UserInfoHit = {
   isVerified: number | boolean | null;
 };
 
-async function query<T>(db: SqlDb, sql: string, values: unknown[] = []): Promise<T> {
+export async function query<T>(db: SqlDb, sql: string, values: unknown[] = []): Promise<T> {
   const result = await db.query(sql, values);
   if (result && typeof result === 'object' && 'error' in (result as object)) {
     throw new Error(JSON.stringify((result as { error: unknown }).error));
   }
   return result as T;
-}
-
-function errorText(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  try {
-    return JSON.stringify(err);
-  } catch {
-    return 'unserializable error';
-  }
-}
-
-function isMissingTable(err: unknown): boolean {
-  const msg = errorText(err);
-  return msg.includes("doesn't exist") || msg.includes('ER_NO_SUCH_TABLE');
 }
 
 async function countEq(db: SqlDb, table: string, column: string, value: string): Promise<number> {
@@ -187,34 +143,6 @@ async function applyPersonColumnUpdates(commentsDb: SqlDb, oldId: string, email:
       if (!isMissingTable(e)) throw e;
     }
   }
-}
-
-function replaceInstructorId(instructors: unknown, oldId: string, email: string): { next: unknown; changed: boolean } {
-  let value = instructors;
-  if (typeof value === 'string') {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      return { next: instructors, changed: false };
-    }
-  }
-  if (!Array.isArray(value)) return { next: instructors, changed: false };
-  let changed = false;
-  const next = value.map((item) => {
-    if (typeof item === 'string' && item.trim() === oldId) {
-      changed = true;
-      return email;
-    }
-    if (item && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string') {
-      const id = (item as { id: string }).id.trim();
-      if (id === oldId) {
-        changed = true;
-        return { ...(item as object), id: email };
-      }
-    }
-    return item;
-  });
-  return { next, changed };
 }
 
 async function countInstructorJsonRows(commentsDb: SqlDb, oldId: string): Promise<number> {

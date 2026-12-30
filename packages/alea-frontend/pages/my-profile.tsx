@@ -1,6 +1,5 @@
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import DownloadIcon from '@mui/icons-material/Download';
-import EmailIcon from '@mui/icons-material/Email';
 import SettingsIcon from '@mui/icons-material/Settings';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import {
@@ -17,7 +16,6 @@ import {
 import { useEffect, useState } from 'react';
 
 import {
-  ANON_USER_ID_PREFIX,
   getUserInformation,
   getUserProfile,
   purgeAllMyData,
@@ -25,7 +23,6 @@ import {
   purgeStudyBuddyData,
   purgeUserNotifications,
   resetFakeUserData,
-  sendVerificationEmail,
   updateSectionReviewStatus,
   updateTrafficLightStatus,
   UserProfile,
@@ -55,7 +52,7 @@ function TabPanel(props) {
 
 const MyProfilePage = () => {
   const router = useRouter();
-  const { myProfile: t, logInSystem: l } = getLocaleObject(router);
+  const { myProfile: t } = getLocaleObject(router);
   const [persona, setPresetProfileName] = useState('Blank');
   const [trafficLightStatus, setTrafficLightStatus] = useState(false);
   const [sectionReviewStatus, setSectionReviewStatus] = useState(false);
@@ -114,16 +111,6 @@ const MyProfilePage = () => {
     }
   }
 
-  async function handleVerification(userId) {
-    try {
-      await sendVerificationEmail(userId, crypto.randomUUID());
-      alert(l.verificationEmail);
-    } catch (error) {
-      alert(l.somethingWentWrong);
-      console.error('Error in sending verification email:', error);
-    }
-  }
-
   const handleTabChange = (event, newValue) => {
     setTabValue(newValue);
   };
@@ -173,19 +160,6 @@ const MyProfilePage = () => {
                 {userInfo.userId}
               </Typography>
 
-              {!isVerifiedUser && !userInfo.userId.startsWith(ANON_USER_ID_PREFIX) && (
-                <Button
-                  onClick={() => handleVerification(userInfo.userId)}
-                  variant="contained"
-                  color="secondary"
-                  size="small"
-                  startIcon={<EmailIcon />}
-                  sx={{ mt: 1 }}
-                >
-                  {l.sendVerifcationBtn}
-                </Button>
-              )}
-
               {isVerifiedUser && (
                 <Box sx={{ display: 'flex', alignItems: 'center', mt: 1 }}>
                   <VerifiedUserIcon color="success" />
@@ -223,15 +197,12 @@ const MyProfilePage = () => {
           <TabPanel value={tabValue} index={1}>
             <SettingsTab
               t={t}
-              l={l}
               trafficLightStatus={trafficLightStatus}
               sectionReviewStatus={sectionReviewStatus}
               userInfo={userInfo}
               persona={persona}
-              isVerifiedUser={isVerifiedUser}
               handleTrafficLight={handleTrafficLight}
               handleSectionReviewStatus={handleSectionReviewStatus}
-              handleVerification={handleVerification}
               setPresetProfileName={setPresetProfileName}
               resetFakeUserData={resetFakeUserData}
             />

@@ -109,14 +109,14 @@ export async function recorrectQuiz(
 
 export async function createExcused(
   quizId: string,
-  userId: string,
+  email: string,
   courseId: string,
   courseInstance: string,
   institutionId: string
 ) {
   return await axios.post(
     '/api/quiz/create-excused',
-    { userId, quizId, courseId, courseInstance, institutionId }
+    { email, quizId, courseId, courseInstance, institutionId }
   );
 }
 
@@ -125,7 +125,7 @@ export async function getExcused(quizId: string, courseId: string, courseInstanc
     `/api/quiz/get-excused-students?quizId=${quizId}&courseId=${courseId}&courseInstance=${courseInstance}`,
    
   );
-  return resp.data as string[];
+  return resp.data as { userId: string; fullName: string; email: string }[];
 }
 
 export async function deleteExcused(quiz: Excused) {

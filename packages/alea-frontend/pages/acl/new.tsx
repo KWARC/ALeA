@@ -6,6 +6,7 @@ import {
   isUserMember,
   isValid,
 } from '@alea/spec';
+import { personLabel } from '@alea/utils';
 import {
   Alert,
   Box,
@@ -26,6 +27,7 @@ const CreateACl: NextPage = () => {
   const [description, setDescription] = useState<string | ''>('');
   const [memberUserIds, setMemberUserIds] = useState<string[]>([]);
   const [memberACLIds, setMemberACLIds] = useState<string[]>([]);
+  const [memberLabels, setMemberLabels] = useState<Record<string, string>>({});
   const [updaterACLId, setUpdaterACLId] = useState<string | ''>('');
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState<string>('');
@@ -106,11 +108,14 @@ const CreateACl: NextPage = () => {
           fullWidth
         />
         <AclAutocompleteSelector
-          label="Add Member ID"
+          label="Add Member (name or email)"
+          onlySuggestions
+          onSelect={(p) => setMemberLabels((l) => ({ ...l, [p.userId]: personLabel(p as any) }))}
+          chipLabel={(id) => memberLabels[id] ?? id}
           fetchSuggestions={getUserSuggestions}
           values={memberUserIds}
           setValues={setMemberUserIds}
-          errorMessage="Invalid or duplicate Member ID"
+          errorMessage="No account with this email, or already a member"
           onTypingChange={(b) => setIsTypingMemberId(b)}
         />
 

@@ -1,0 +1,957 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{lmodern}
+\usepackage{xspace}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{bera}
+\usepackage[left=2cm,right=2cm,top=2cm,bottom=2cm]{geometry}
+\author{Jonas Betzendahl}
+\title{\texttt{keycloak} @ KWARC\\ Documentation}
+\date{as of \today}
+
+\newcommand{\ELIZAVM}{\texttt{eliza}\xspace}
+\newcommand{\LMPVM}{\texttt{lmp}\xspace}
+\newcommand{\CORTANAVM}{\texttt{cortananew}\xspace}
+\newcommand{\ECHOVM}{\texttt{echonew}\xspace}
+
+\newcommand{\LMP}{\texttt{LMP}\xspace}
+\newcommand{\ALEA}{\texttt{ALeA}\xspace}
+\newcommand{\KWARC}{\textsc{KWARC}\xspace}
+\newcommand{\FLAMS}{\texttt{FLAMS}\xspace}
+\newcommand{\KC}{\texttt{keycloak}\xspace}
+\newcommand{\REDIS}{\texttt{redis}\xspace}
+\newcommand{\TRAEFIK}{\texttt{traefik}\xspace}
+\newcommand{\OAUTH}{\texttt{OAuth2}\xspace}
+\newcommand{\OAUTHPROXY}{\texttt{oAuth2-proxy}\xspace}
+\newcommand{\FORWARDAUTH}{\textsc{ForwardAuth}\xspace}
+\newcommand{\XAUTHHEADER}{\texttt{X-Auth-Request-Access-Token}\xspace}
+
+\colorlet{punct}{red!60!black}
+\colorlet{comment}{green!40!black}
+\colorlet{strcol}{orange!70!black}
+\colorlet{numb}{magenta!60!black}
+
+\definecolor{background}{HTML}{EEEEEE}
+\definecolor{delim}{RGB}{20,105,176}
+
+\lstdefinelanguage{json}{
+    basicstyle=\normalfont\ttfamily,
+    numbers=left,
+    numberstyle=\scriptsize,
+    stepnumber=1,
+    numbersep=8pt,
+    showstringspaces=false,
+    breaklines=true,
+    frame=lines,
+    backgroundcolor=\color{background},
+    literate=
+     *,
+}
+
+\lstdefinestyle{codebox}{
+    basicstyle=\normalfont\ttfamily,
+    numbers=left,
+    numberstyle=\scriptsize,
+    stepnumber=1,
+    numbersep=8pt,
+    showstringspaces=false,
+    breaklines=true,
+    frame=lines,
+    backgroundcolor=\color{background},
+}
+
+% Bash: builds on listings' built-in bash definition
+\lstdefinelanguage{shell}[]{bash}{
+    style=codebox,
+    keywordstyle=\color{delim}\bfseries,
+    commentstyle=\color{comment}\itshape,
+    stringstyle=\color{strcol},
+    morekeywords={echo,export,local,source,set,cd,sudo,mkdir,rm,cp,mv,
+                  grep,sed,awk,cat,printf,read,exit,return},
+    literate=*
+      {\$}{{\textcolor{punct}{\$}}}1
+      {|}{{\textcolor{punct}{|}}}1
+      {>}{{\textcolor{punct}{>}}}1
+      {<}{{\textcolor{punct}{<}}}1
+      {&}{{\textcolor{punct}{\&}}}1
+      {;}{{\textcolor{punct}{;}}}1,
+}
+
+% YAML: listings has no YAML definition, so this one is written from scratch
+\lstdefinelanguage{yaml}{
+    style=codebox,
+    morecomment=[l]{\#},
+    commentstyle=\color{comment}\itshape,
+    morestring=[b]",
+    morestring=[b]',
+    stringstyle=\color{strcol},
+    keywords={true,false,yes,no,null,on,off},
+    keywordstyle=\color{numb}\bfseries,
+    literate=*
+      {---}{{\textcolor{delim}{-{}-{}-}}}3
+      {:}{{\textcolor{punct}{:}}}1
+      {-}{{\textcolor{punct}{-}}}1
+      {|}{{\textcolor{punct}{|}}}1
+      {>}{{\textcolor{punct}{>}}}1
+      {0}{{\textcolor{numb}{0}}}1 {1}{{\textcolor{numb}{1}}}1
+      {2}{{\textcolor{numb}{2}}}1 {3}{{\textcolor{numb}{3}}}1
+      {4}{{\textcolor{numb}{4}}}1 {5}{{\textcolor{numb}{5}}}1
+      {6}{{\textcolor{numb}{6}}}1 {7}{{\textcolor{numb}{7}}}1
+      {8}{{\textcolor{numb}{8}}}1 {9}{{\textcolor{numb}{9}}}1,
+}
+
+\begin{document}
+\maketitle
+
+\tableofcontents
+
+\newpage
+
+\section{The Goal}
+
+We wanted to give \KWARC a way to connect to the FAU SSO for various services the work group wants to offer.
+First and foremost amongst them is the \ALEA eco-system (which includes the frontend, the ``backend-of-frontend'' as well as FLAMS and the \LMP).
+Other services that could also easily be connected to \KC are the \texttt{jupyter} setup for IWGS or the new ZuKoTool instances.
+\medskip
+
+Interfacing directly with the FAU IdM via \texttt{shibboleth} is a major pain, however.
+Luckily, our friends at CDI have taken most of that pain upon themselves and offer a way to authenticate via their \KC (an off-the-shelf authentication solution developed by serious people), which then defers to the IdM.
+That means \KWARC can ``simply'' have its own \KC that defers to the CDI \KC and have IdM login via that, which is a lot simpler than juggling \texttt{shibboleth} directly.
+Trust me on this.
+\medskip
+
+This document is to help make sense of that whole ecosystem.
+If any acronyms or people's names are unfamiliar to you, take a look in Appendix 3 (starts on page \pageref{sec:appendix-terminology-players}).
+
+\section{The Setup}
+
+The following diagram illustrates the setup we settled on in the end:
+
+\begin{figure}[h!]
+\centering
+\label{fig:kc-setup}
+\includegraphics[width=\linewidth, keepaspectratio]{img/keycloak_setup.png} 
+\end{figure}
+
+Don't Panic! We'll get through this together.
+
+\subsection{The Implementation}
+
+Here are some more words on the individual parts of the setup. After you've read all of these, look at the diagram above again and see if it starts to make more sense.
+
+\subsubsection{\KC}
+
+Lives on: \LMPVM\\
+Documentation: \url{https://www.keycloak.org/documentation}
+\medskip
+
+\KC is an open-source authentication and access management system, funded and developed by Red Hat.
+It allows users, among other things, to sign in into one service via another authentication provider (e.g. Google accounts, GitHub account, Twitch account) etc.
+In this ecosystem, we have \emph{two} relevant instances of \KC:
+
+\begin{enumerate}
+	\item \textbf{The \KWARC \KC}\\
+	      Under our control, this is supposed to be the meeting point that various services in and around the \KWARC group (e.g. \ALEA, Jupyter, FrameIT, \dots) can authenticate against.
+	      
+	      We do not want to roll our own authentication, though.
+	      That would be just one more complicated system to keep track of at no benefit, if everyone would have to make a new account (also a barrier to entry).
+	      We would like instead to be able to just have everyone use FAU IdM.
+	      Which is why \emph{our} \KC defers to\dots
+	\item \textbf{The CDI \KC}\\
+		  The CDI has already set up another \KC instance that was configured properly to use FAU IdM.
+		  This was a one-time difficult and major setup that now many people (like us) can profit from.
+		  We can use this to piggy-back our own FAU-IdM authentication via theirs.
+\end{enumerate}
+
+Meaning users do ultimately authenticate with our \KC, but effectively our \KC defers to the one of the CDI and that one defers to the FAU IdM, allowing people to user services entirely under our control with the FAU accounts.
+
+The admin interface can be found under \url{https://keycloak.kwarc.info/admin/}.
+\LMPVM is configured (via \texttt{ufw}) to accept incoming traffic to the port \KC is running on ($8079$) from \emph{only} \ELIZAVM specifically, not from anywhere else.
+
+
+To be able to administer anything, you need an admin account on the \texttt{master} realm of that \KC instance.
+You can get an admin account via two ways.
+The easy way is that a current admin creates an account for you.
+The complicated (but possible if needed method) would be to connect to \LMPVM and go through the usual bootstrapping process. That will give you a temporary admin account which you can then use to create a permanent user for yourself. Do not keep using the bootstrap admin account, just as you should never use the \texttt{master} realm for anything other than managing other realms.
+\medskip
+
+\emph{For more info on how to administrate and maintain \KC, please see Section \ref{sec:admin-howto-kc} on page \pageref{sec:admin-howto-kc}.}
+
+\subsubsection{\TRAEFIK}
+
+Lives on: \ELIZAVM\\
+Documentation: \url{https://doc.traefik.io/traefik/}
+\medskip
+
+\TRAEFIK is the routing solution we use. It catches requests from the open internet, decides who they are intended for via it's configuration and then routes them there, securely.
+This makes DNS handling a lot easier since you can just have everything point at \ELIZAVM and have exactly one place where you can look up and change where the requests are supposed to go.
+
+\TRAEFIK can be amended by plugins and middleware depending on the problem, such as \FORWARDAUTH, a middleware that just defers authentication to an external service.
+As an additional security measure, there is a \TRAEFIK middleware in play that allows only allow-listed IPs or IP ranges access to the admin console (see the configuration file under \texttt{.../traefik/config/keycloak.kwarc.info.yml}). 
+\medskip
+
+\emph{Note: different to the above, the setup on \ELIZAVM uses \texttt{docker}, rather than \texttt{podman}. This is a design decision from previous admin Tom that I decided not to mess with.}
+\medskip
+
+\emph{For more inf on how to administrate and maintain \TRAEFIK, please see Section \ref{sec:admin-howto-traefik} on page \pageref{sec:admin-howto-traefik}.}
+
+\subsubsection{\OAUTH}
+
+Lives on: \ELIZAVM\\
+Documentation: \url{https://oauth2-proxy.github.io/oauth2-proxy/configuration/overview/}
+\medskip
+
+A reverse proxy solution that enables authentication via external providers.
+Technically speaking, \OAUTH is a \emph{protocol}, the software we use is called \OAUTHPROXY instead. But in common parlance (including this document), these are sometimes used interchangeably.
+We have several instances of \OAUTHPROXY running, one for each realm in \KC, all with a shared redis database in which the tokens are stored.
+\medskip
+
+\emph{For more info on how to administrate and maintain \OAUTHPROXY, please see Section \ref{sec:admin-howto-oauth} on page \pageref{sec:admin-howto-oauth}.}
+
+\subsection{Other systems}
+
+\subsubsection{\KC E-Mails}
+
+If you require your \KC users (local or not) to have a verified email address and cannot be certain that you have an upstream source of those that you can trust (we \emph{do} trust the ones from CDI/FAU IdM, but they are absent on local accounts) you need to configure an email address. \KC does not have a magical email address of its own, you need to provide the details of an already-existing one.
+
+You can do this under ``Realm Settings'' in the rider ``Emails''. You will need the address you're sending from as well as SMTP information, including the password (or token, but so far I've only used passwords).
+
+\subsubsection{\TRAEFIK\ / \OAUTHPROXY configs}
+
+In this section, we will talk about the configuration files, specifically those for the setup using \TRAEFIK and \OAUTHPROXY.
+All of this is happening under \texttt{/opt/eliza.kwarc.info/} on \ELIZAVM.
+
+In \texttt{/opt/eliza.kwarc.info/traefik}, we have a shell script called \texttt{make\_config.sh} (originally created by Tom) that works as a single source of truth and the only place you need to change for configuration.
+
+\begin{lstlisting}[language=shell]
+#!/bin/bash
+
+# Load functions
+
+source "$(dirname "$0")/traefik-functions.sh"
+source "$(dirname "$0")/oauth-functions.sh"
+
+# Create configurations
+
+# oauth, each of these corresponds to a keycloak realm
+write_oauth_instance alea
+
+# Behind OAuth
+write_oauth_proxy "lmp.alea.education" "lmp.informatik.uni-erlangen.de" "5002" alea
+
+# API (partially behind oauth)
+# write_oauth_api lmp.alea.education 131.188.48.231 5002 alea "/lmp/" "/guided-tours/"
+
+write_proxy "eliza.kwarc.info" "eliza_portainer" "9000"
+
+# Cortana
+write_proxy "lms.voll-ki.fau.de" "cortana.informatik.uni-erlangen.de" "80"
+write_proxy "glox.kwarc.info" "cortana.informatik.uni-erlangen.de" "3100"
+
+# Cortana (new)
+write_proxy "alea-new.kwarc.info" "10.188.48.205" "3300"
+write_proxy "courses.voll-ki.fau.de" "10.188.48.205" "3300"
+write_proxy "alea.education" "10.188.48.205" "3300"
+write_proxy "mathhub.info" "10.188.48.205" "9000"
+[...]
+
+\end{lstlisting}
+
+After editing this file, you need to run it once.
+This generates a bunch of YAML config files in the \texttt{config/} subdirectory. If you want to take a look at how they look, you can find one in Appendix 2.
+\bigskip
+
+The following are the contents of \texttt{/opt/eliza.kwarc.info/auth/generate\_auth.sh} at the time of writing. The file includes three entries for the three existing realms. One for \ALEA, one for Jupyter (IWGS) and one for the M.Sc. AI ZuKoTool instance.
+
+\begin{lstlisting}[language=shell]
+#!/bin/bash
+# Generates compose.yaml for the login layer. 
+# You should only ever edit THIS file, not the other one!
+
+set -eu
+cd "$(dirname "$0")"
+. ./oauth2_compose_functions.sh
+
+# This needs to stay
+begin_auth_compose
+
+#                     NAME       REALM           API routes (401 instead of redirect)
+write_oauth2_instance alea       kwarc-alea      '^/api/'
+write_oauth2_instance jupyter    kwarc-jupyter   '^/api/'
+write_oauth2_instance zkt-msc-ai zukotool-msc-ai '^/api/'
+
+# Add new lines here!
+# write_oauth2_instance foo bar '^/baz/'
+
+# This needs to stay
+end_auth_compose
+\end{lstlisting}
+
+This generates a file called \texttt{compose.yaml} that looks like this (two additional services are skipped, they look mostly the same).
+
+\subsubsection{The \KC Theme}
+
+When users land on the login page for our \KC (that they can then either move on to CDI from or log in on with a local account) we want it not to look like a default installation with no indication of which institution this belongs to or what the next steps should be.
+
+This is why I have developed a \KWARC \KC theme (which is just a few overwritten files from default, the admin console still looks the same for example) with CSS-foo. You can (hopefully) find it right next to this documentation, or on \LMPVM in \texttt{/opt/keycloak}.
+
+The CDI people have also tried their hand at a theme, but I found that a bit too involved. You can still see it here:
+\url{https://github.com/FAU-CDI/keycloak-cdi-theme}
+
+Look at Section \ref{sec:admin-howto-kc} on page \pageref{sec:admin-howto-kc} to see how to change or edit the theme.
+
+\newpage
+\section{Understanding Processes, step-by-step}
+
+\subsection{Login via FAU IdM}
+\label{sec:login-step}
+
+\begin{enumerate}
+	\item The user opens, say, \url{https://alea.education}. The pages themselves are public, so nothing about logins happens yet. When the user hits the login button, it sends them to \url{https://alea.education/oauth2/start?rd=...}, where \texttt{rd} is the URL-encoded address of the page they are on. \TRAEFIK on \ELIZAVM routes everything under \texttt{/oauth2/} directly to the \OAUTHPROXY instance associated with \ALEA, which starts a login and redirects the browser to the \texttt{kwarc-alea} realm on \url{https://keycloak.kwarc.info/}.
+	
+	\item \KC also finds no session and hence shows the login page with our (\KWARC) design. The user probably just clicks the SSO button, sending them along to the CDI \KC. In a \KC realm without local accounts, this step can also be configured to be skipped since it would be the only remaining option.
+	
+	\item The upstream \KC sends them on to the FAU IdM, where they can authenticate the usual way. After that login, the browser carries the answer (that the user has been authenticated) back from the FAU IdM through the CDI \KC to us.
+	
+	On the very first time, the upstream and then our realm each ask once for missing profile fields (e.g. E-Mail address etc). Our \KC can be configured to trust the e-mail addresses that CDI provides, so the user doesn't have to enter it twice. But we could also ask for additional information here, like language preferences, birthdates, favourite ice cream flavours or whatever could possibly be interesting to us.
+	
+	\item The \KWARC \KC then redirects to \url{https://alea.education/oauth2/callback} with a one-time code. \OAUTHPROXY exchanges it for tokens, keeps them in Redis, sets an HttpOnly session cookie, and finally sends the browser back to the page given in \texttt{rd}.
+	
+	\item From now on, the browser sends that cookie with every request. Public pages are still served without any check (and therefore without a token). Requests to protected paths, such as \ALEA's API calls, go through a check: \TRAEFIK asks \OAUTHPROXY whether this browser has a session (ForwardAuth). Because of the cookie, \OAUTHPROXY finds one, answers ``allowed'' and hands over the current access token, which \TRAEFIK adds as \texttt{X-Auth-Request-Access-Token} header before passing the request to \ALEA on \CORTANAVM.
+	
+	To find out whether the user is logged in at all, the frontend can ask \texttt{/oauth2/userinfo} or a protected endpoint of its own: a 200 means logged in, a 401 means not.
+	
+	\item \ALEA can then verify the token from the header against the \KC realm's public keys. Whenever a request arrives and the access token is older than four minutes, \OAUTHPROXY first fetches a fresh one from \KC. This keeps working until the \KC session's idle or maximum lifetime runs out.
+\end{enumerate}
+
+\newpage
+\subsection{Adding a new service}
+
+If you later want to add a new service that wants to authenticate via this \KC instance, here are the necessary steps for that.
+
+\begin{enumerate}
+	\item \textbf{Create a realm}
+
+		  Go to \url{https://keycloak.kwarc.info/admin/} and create a realm for the new application.
+		  You can also give it a custom theme (like the one for kwarc) if you like.
+
+	\item \textbf{Connect that realm to the CDI keycloak}
+
+		  Contact \texttt{cdi-sso@fau.de} and tell them about your endeavour.
+		  They will support you.
+
+		  The information they generally need is the domain this runs under (always \url{keycloak.kwarc.info}) and the name of the realm you just created.
+
+		  They will give you a client secret that you use later.
+
+	\item \textbf{Create a client on your new realm}
+
+		  Add a client to your new \KC realm.
+		  You can give it any name but ideally it should have a sensible one.
+		  To give you an idea, we are starting with these:
+
+		  \begin{itemize}
+		  	\item \texttt{oauth2-proxy-alea}
+		  	\item \texttt{oauth2-proxy-jupyter}
+		  	\item \texttt{oauth2-proxy-zkt-msc-ai}
+		  \end{itemize}
+
+		  So generally, go by \texttt{oauth2-proxy-[NAME]}.
+		  Note that \texttt{[NAME]} must be used consistently between \KC, \OAUTH config files and \TRAEFIK config files.
+		  Otherwise there will be chaos.
+
+		  As for configuration, client authentication needs to be ON!
+		  Also switch on PKCE. It's recommended practice and comes at no extra configuration cost.
+
+		  The schema for your redirect URI(s, there can be multiple) is as follows:\\
+		  \url{https://<domain-for-your-new-app>/oauth2/callback}
+
+		  Valid post-logout URIs are probably the same, just without \texttt{/oauth2/callback}
+		  
+	\item \textbf{Configure the realm}\\
+A fresh realm doesn't do much yet. In particular, its tokens won't pass the checks from Section~5.3 until you've done the following:
+
+\begin{itemize}
+	\item \textbf{Connect CDI.} Under ``Identity providers'', add a ``Keycloak OpenID Connect'' provider and enter the client ID, client secret and discovery URL you got from CDI.
+	
+	Pick the \emph{alias} with care: it ends up in the redirect URI that CDI needs from you. Give it a sensible display name, too, since that's what the SSO button on the login page says.
+
+	\item \textbf{Trust CDI's e-mails.} On that same provider, switch ``Trust Email'' ON (CDI already makes the user verify their address) and set the sync mode to ``Import''. With ``Force'', \KC would overwrite whatever users entered on their first login with CDI's (possibly empty) values on every login.
+
+	\item \textbf{Get the \texttt{eppn}.} Under ``Realm settings'' $\rightarrow$ ``User profile'', create an attribute \texttt{eppn}: not required, editable by admins only. Otherwise, a local user could claim someone else's \texttt{eppn}. Then, on the identity provider's ``Mappers'' tab, add an ``Attribute Importer'' from the claim \texttt{preferred\_username} to the attribute \texttt{eppn}, with the sync mode ``Force'' (so it stays up to date).
+
+	\item \textbf{Put things into the token.} On your client, under ``Client scopes'' and then further under \texttt{oauth2-proxy-[NAME]-dedicated}, add two mappers:
+	\begin{itemize}
+		\item a ``User Attribute'' mapper for \texttt{eppn} (claim name \texttt{eppn}, ``Add to access token'' ON), and
+		\item an ``Audience'' mapper with your application's name as ``Included Custom Audience'' (e.g.\ \texttt{app-alea}), ``Add to access token'' ON and ``Add to ID token'' OFF (\OAUTHPROXY doesn't like that one).
+	\end{itemize}
+	Names, e-mail and \texttt{sub} are already in there by default, so they don't need mappers.
+
+	\item \textbf{E-mails.} Set up SMTP (see Section~2.2.1) and switch on ``Verify email'' under ``Realm settings'' $\rightarrow$ ``Login''. Under ``Tokens'' $\rightarrow$ ``Action tokens'', you might want to give ``Verify Email'' an hour instead of the default five minutes.
+
+	\item \textbf{Sessions and tokens.} Set the values from Section~5.6.
+\end{itemize}
+
+To check the result, go to ``Clients'' $\rightarrow$ your client $\rightarrow$ ``Client scopes'' $\rightarrow$ ``Evaluate'', pick a user and look at the generated access token. It should look like the one in Appendix 1.
+
+	\item \textbf{Create the YAML configuration for the new \OAUTH containers}
+
+		  Connect to \ELIZAVM via \texttt{ssh}, get \texttt{root} and edit the shell script we use to generate the \OAUTH configuration files automatically.
+		  The script is at \texttt{/opt/eliza.kwarc.info/auth/generate\_auth.sh}.
+		  Add a line starting with \texttt{write\_oauth2\_instance} and including the name of the realm to the others already there.
+
+		  Then, run the script.
+		  This will put a TODO into the file called \texttt{.env}.
+		  You will need to replace this with the appropriate client secret from \KC.
+
+		  \makebox[1cm]{\textbf{N.B.:}} This is the client secret from \emph{your own} realm.\\
+		  \makebox[1cm]{} Not to be confused with the client secret you got from CDI.\par
+
+		  After that has been done, run the script again. There should be no complaints this time.
+
+	\item \textbf{Setup traefik routing}
+
+		  Edit \texttt{/opt/eliza.kwarc.info/traefik/make\_config.sh} to add two lines:
+		  
+		  \begin{itemize}
+		  	\item One line like \texttt{write\_oauth\_instance [name]}.
+		  	\item One line like \texttt{write\_oauth\_proxy} (for entire domains) or \texttt{write\_oauth\_api} (for parts) in the familiar format. 
+		  \end{itemize}
+
+	\item \textbf{Go live with the changes}
+	
+		  First, go to \texttt{/opt/eliza.kwarc.info/auth} again and run \texttt{docker compose up -d}.
+		  This will only (re)start new or changed containers (like the \texttt{oauth-proxy} for the realm you just added).	
+	
+		  Then, run \texttt{./make\_config.sh} for the new traefik configs to be generated.
+		  \texttt{traefik} \emph{should} pick these up without requiring a restart (if it absolutely cannot be convinced to, run \texttt{docker compose down \&\& docker compose up -d}, this briefly takes everything offline though).
+\end{enumerate}
+
+\newpage
+\section{Administrating the System}
+This section is supposed to function as sort of a quick reference on how to do various everyday maintenance tasks. You are welcome.
+
+\subsection{\KC @ \LMPVM}
+\label{sec:admin-howto-kc}
+To avoid permission SNAFUs, I decided to have this coupled to a dedicated service user on lmp (called \texttt{keycloak}) and an associated group for regular users, called \texttt{keycloak-admins}. The latter is the one that you'd need to be a member of to be able to do pretty much anything of the following.
+
+\paragraph{Getting a shell of the service user}
+\begin{verbatim}
+sudo machinectl shell keycloak@ /bin/bash
+\end{verbatim}
+Even if you don't have regular sudo access, there's a special rule in place that lets you run this command if you are a member of \texttt{keycloak-admins}. All \texttt{systemctl --user} and \texttt{podman} commands below are meant to be run in that shell.
+
+\paragraph{Files}
+\begin{description}
+	\item[\texttt{/opt/keycloak/keycloak.yaml}] The pod: one container for Postgres, one for \KC, the database volume and all runtime settings (hostname, proxy settings, \dots). This is probably the file you will edit the most.
+	\item[\texttt{/opt/keycloak/Containerfile}] Builds the \KC image. Only touched for upgrades.
+	\item[\texttt{/opt/keycloak/themes/}] Our login theme. Mounted read-only into the container, so no rebuild needed on a change. Copy files in rather than moving them, or the \texttt{keycloak} user can't read them.
+	\item[\texttt{/var/lib/keycloak/.config/containers/systemd/keycloak.kube}] Turns the YAML into the systemd service \texttt{keycloak.service}. Never add \texttt{KubeDownForce=true} here: it deletes the database on every stop. Ask me how I know, I dare you!
+\end{description}
+Edit everything under \texttt{/opt/keycloak} with your own, personal account, not as \texttt{keycloak}.
+
+\paragraph{Commands}
+\begin{description}
+    \item[\texttt{\texttt{podman build -t localhost/keycloak:<version> /opt/keycloak}}] builds the \KC image from the Containerfile.
+	\item[\texttt{systemctl --user restart keycloak}] Applies changes to \texttt{keycloak.yaml}. Takes about a minute. Sessions survive, since they live in the database.
+	\item[\texttt{systemctl --user daemon-reload}] Needed after editing \texttt{keycloak.kube}, before the restart.
+	\item[\texttt{systemctl --user status keycloak}, \texttt{podman ps}] Is it running?
+	\item[\texttt{curl -s http://127.0.0.1:9000/health/ready}] Is it actually ready? Port 9000 is only reachable from lmp itself.
+	\item[\texttt{podman logs keycloak-server}] \KC's own log (\texttt{keycloak-db} for Postgres).
+	\item[\texttt{sudo journalctl \_SYSTEMD\_USER\_UNIT=keycloak.service --no-pager}] The service's log, run from your own account (there's a sudo rule for exactly this command).
+\end{description}
+
+\paragraph{Upgrading \KC}
+
+Change the version in the \texttt{Containerfile}, build with \texttt{podman} (see above), change \texttt{image:} in \texttt{keycloak.yaml} to the new tag and restart. Postgres stays on version 17: a new major version needs a dump and restore, not just a new tag.
+
+\paragraph{Locked out?}
+If no admin can log in anymore, don't wipe anything. \KC has a recovery procedure that creates a temporary admin against the existing database: \url{https://www.keycloak.org/server/bootstrap-admin-recovery}.
+
+\paragraph{Changes to the theme}
+Edit the files in \texttt{/opt/keycloak/themes/<theme>/login/}. While you're working on it, you might want to set set \texttt{KC\_SPI\_THEME\_\_CACHE\_THEMES} and \texttt{KC\_SPI\_THEME\_\_CACHE\_TEMPLATES} to \texttt{"false"} in \texttt{keycloak.yaml} (and restart), so every reload in the browser immediately shows your changes. But remove them again afterwards!
+
+If you decide to make a completely new theme directory, it will only show up in the admin console after a restart. You can then select it for a realm under ``Realm settings'' $\rightarrow$ ``Themes''.
+
+\paragraph{Firewall}
+\texttt{sudo ufw status} on lmp should show port 8079 open for \ELIZAVM only. Don't open it any further: \KC trusts the forwarded headers it gets because everything arrives via \TRAEFIK.
+
+\subsection{\TRAEFIK @ \ELIZAVM}
+\label{sec:admin-howto-traefik}
+Everything lives in \texttt{/opt/eliza.kwarc.info/traefik/}.
+
+\paragraph{Files}
+\begin{description}
+	\item[\texttt{make\_config.sh}] The one file you edit: one line per domain. Run it after every change.
+	\item[\texttt{traefik-functions.sh}, \texttt{oauth-functions.sh}] The functions used in \texttt{make\_config.sh}. Only touch these if you want to change what \emph{all} generated configs look like. In short:
+	\item[\texttt{config/}] The generated YAML files, one per domain. \TRAEFIK watches this directory and picks up changes on its own. Don't edit these by hand, the next run of \texttt{make\_config.sh} overwrites them.
+	\item[\texttt{config/keycloak.kwarc.info.yml}] The exception: hand-written. \KC's routes plus the IP allow-list for the admin console. Edit it directly, the changes apply immediately.
+\end{description}
+
+\paragraph{Commands}
+\begin{description}
+	\item[\texttt{./make\_config.sh}] Regenerates \texttt{config/}.
+	\item[\texttt{docker logs --since 1m <traefik container> | grep -i error}] Run this after every change. It should print nothing. A file \TRAEFIK can't parse takes its routes (and any middlewares other domains refer to) offline.
+	\item[\texttt{curl -sI https://<domain>/}] Quick check that a domain answers the way you expect (200, a redirect to \KC, a 401, \dots).
+	\item[\texttt{docker compose restart}] (in \TRAEFIK's directory) Only needed after changes to the static config. Takes every site offline for a few seconds.
+\end{description}
+
+\paragraph{Adding a domain}
+Point its DNS at \ELIZAVM first (both \texttt{A} and \texttt{AAAA}) and check it with a public resolver. Only then add its line and run \texttt{make\_config.sh}: \TRAEFIK requests the certificate immediately, and Let's Encrypt blocks a name for a while after a few failed attempts.
+
+\paragraph{Don't break IPv6}
+The Docker network \texttt{web} has an IPv6 subnet so that \TRAEFIK sees real client addresses (which the admin allow-list depends on). Because of that, \ELIZAVM needs \texttt{accept\_ra = 2} on its uplink (in \texttt{/etc/sysctl.d/60-ipv6-accept-ra.conf}), or it loses its IPv6 route. Don't remove either.
+
+\subsection{\OAUTHPROXY @ \ELIZAVM}
+\label{sec:admin-howto-oauth}
+Everything lives in \texttt{/opt/eliza.kwarc.info/auth/}.
+
+\paragraph{Files}
+\begin{description}
+	\item[\texttt{generate\_auth.sh}] The one file you edit: one \texttt{write\_oauth2\_instance NAME REALM [API routes]} line per realm. The order matters a little: each line gets its own Redis database by position, so inserting a line in the middle logs out the users of everything below it (once).
+	\item[\texttt{oauth2\_compose\_functions.sh}] The flags every instance gets. Change something here, and it changes for all instances.
+	\item[\texttt{compose.yaml}] Generated. Don't edit, it gets overwritten.
+	\item[\texttt{.env}] All secrets: per instance \texttt{NAME\_CLIENT\_SECRET} (from \KC) and \texttt{NAME\_COOKIE\_SECRET} (random, generated by the script), plus \texttt{TRAEFIK\_NETWORK} and \texttt{TRAEFIK\_SUBNET}. Readable by root only, and it stays that way.
+\end{description}
+
+\paragraph{Commands}
+\begin{description}
+	\item[\texttt{./generate\_auth.sh}] Regenerates \texttt{compose.yaml} and checks \texttt{.env}: missing cookie secrets are created, missing client secrets are reported as \texttt{TODO}.
+	\item[\texttt{docker compose up -d}] Applies the result. Only new or changed containers restart, and since sessions live in Redis, nobody is logged out.
+	\item[\texttt{docker compose ps}] Is everything running?
+	\item[\texttt{docker compose logs -f oauth2-proxy-<name>}] One instance's log. A healthy start shows ``OAuthProxy configured for Keycloak OIDC Client ID: \dots'' without errors.
+	\item[\texttt{docker compose restart redis}] Logs \emph{everyone} out of every app (Redis keeps nothing on disk). Occasionally useful, mostly not.
+\end{description}
+
+\paragraph{Changing a client secret}
+Regenerate it in \KC (``Clients'' $\rightarrow$ \texttt{oauth2-proxy-<name>} $\rightarrow$ ``Credentials''), paste it into \texttt{.env}, run \texttt{docker compose up -d}. Logins for that instance fail in between, so do it in one go.
+
+\paragraph{Changing a cookie secret}
+Delete the line from \texttt{.env} and run \texttt{./generate\_auth.sh \&\& docker compose up -d}. Everyone using that instance is logged out once.
+
+\newpage
+\section{Frequently Asked Questions}
+
+\subsection{What part of this system decides what?}
+
+\begin{itemize}
+	\item \TRAEFIK decides (through the routes that are configured for it) whether requests to a certain URL go through a login check at all or not.
+	\item The ``API-Routes'' configured for \OAUTH determine what should happen for a certain URL if there is no login data found. The options are \emph{redirecting} or simply \emph{returning a 401 status}.
+	\item \KC ``decides'' if the user can be authenticated or not.
+	\item The individual applications (\ALEA, \LMP, \dots) decide what an (possibly authenticated) user can or cannot do, once \KC tells them who they are talking to. The \KC setup only ever determines \textbf{authentication}, but not \emph{authorisation}.
+\end{itemize}
+
+\subsection{What about people without an IdM account?}
+
+In your \KC realm, you can configure to allow so-called ``local'' accounts. That means users can sign up directly on your \KC realm (never seeing CDI's \KC or the FAU SSO) and login with that, instead. 
+The rest of the pipeline and processes (\TRAEFIK, \OAUTHPROXY, \dots) are exactly the same. If you will excuse the slight oversimplification, you can thing of it as ``Nothing on one side of a \KC instance knows \emph{anything} about what happens on the other side''.
+
+\subsection{How do I, an application backend, verify a login?}
+\label{sec:backend-verify}
+
+\begin{enumerate}
+
+\item \textbf{Take Header}\\
+      Authenticated requests to your application will carry an \XAUTHHEADER header (see Section \ref{sec:login-step} on page \pageref{sec:login-step}) with the login information (on routes that require it, absent on public routes).
+      
+      However, you should never automatically treat the presence of this header as a confirmation of logged-in status. Instead, verify the contents for each request (see below).
+      
+      Also, don't rely on \OAUTHPROXY to keep people out. Every private route must verify a token itself, because requests carrying an \texttt{Authorization: Bearer} header reach your application without passing \OAUTHPROXY.
+
+\item \textbf{Read Header as JWT}\\
+      The contents of that header are base64URL-encoded JSON Web Tokens (JWTs).
+      In all likelihood, you will just want to throw these at a JWT library that handles all splitting and decoding for you. There is no need to implement this yourself. 
+      You can find an example for one of these headers as well as for the decoded individual parts in Appendix 1.
+      
+      What you are looking for, first and foremost, is the entry under \texttt{sub}.
+      This is the stable and unique user identifier that you want to use (it's not \texttt{eppn}, that is the stable and unique id \emph{for SSO users} but we also allow for local users, so \texttt{eppn} might not be present).
+      
+      There are more fields of potential interest in the payload section of that JWT, in particular the fields \texttt{given\_name}, \texttt{family\_name}, \texttt{email} and maybe \texttt{email\_verified} (note that none of these are unique!), as well as other specified fields particular to the realm (e.g. the \texttt{eppn} field in the \texttt{kwarc-alea} realm).
+
+\item \textbf{Verify JWT}\\
+      To make sure that the token is authentic, you need to verify a few things about the token:
+
+	  \begin{itemize}
+	    \item \texttt{iss} (the issuer of the token) needs to be \emph{exactly} equal to the realm URL. 
+	    \item \texttt{exp} (the expiry timestamp) must be strictly in the future. You might want to consider accommodating a few minutes of clock skew, however.
+	    \item You should find your own application among the entries under \texttt{aud} (see also Section \ref{sec:non-browser} below)
+	    \item \texttt{alg} needs to be exactly \texttt{"RS256"}.
+	    \item The signature needs to be verified.
+	  \end{itemize}	        
+      
+      Again, it should be easy to do most of this via a library call. The keys for the \ALEA realm can be found under \url{https://keycloak.kwarc.info/realms/kwarc-alea/protocol/openid-connect/certs}. For other realms, you would just have to replace \texttt{kwarc-alea} with the other realm name.
+
+\end{enumerate}
+
+You now have an authenticated user with a stable and unique identifier (the entry under \texttt{sub}).
+This is the only thing that this \KC setup will ever give you.
+Any \emph{authorisation} questions (who's allowed to do what?) you need to implement on your end, separately.
+
+\subsection{How do I get from \texttt{\_oauth2\_xyz} cookie to the JWT?}
+\label{sec:cookie2jwt}
+
+If you inspect your own browser's requests to an access controlled service, you will probably not see a \XAUTHHEADER header directly, because that is added to the request only by \TRAEFIK on its way to the app in question.
+
+What you \emph{will} see (after you have authenticated successfully, that is) is a cookie with a name like \texttt{\_oauth2\_app-name} (e.g. \texttt{\_oauth2\_alea} or \texttt{\_oauth2\_jupyterhub}).
+
+Should it be very important for some reason, you can also do the following and get the actual header (that would be \XAUTHHEADER) spat back out at you:
+
+\begin{verbatim}
+      curl -s
+           -o /dev/null
+           -D - 
+           -H 'Cookie: _oauth2_xyz=djIuWDI5...|17950...|3NAyJeb...'
+           https://[yourapp.yourdomain.tld]/oauth2/auth
+\end{verbatim}
+
+(\texttt{-s} for silent, \texttt{-o /dev/null} throws away the actual output, \texttt{-D -} dumps the protocol headers to \texttt{stdout} and \texttt{-H} sets the argument, namely your cookie, as a header.)
+
+\subsection{What do I do if I want non-browser access to any of these services?}
+\label{sec:non-browser}
+
+Say you're a researcher that wants to talk to the LMP (or something else behind \KC authentication) for research purposes and also you can't just reuse your personal token because for your research you need different data than you would have access to as a normal user.
+
+The short answer is: you don't get a token, you get a \emph{client}. \KC calls this a ``service account'': a client that can log in as itself, without a browser and without any person behind it. The researcher gets a client ID and a client secret (think: username and password for a script), and their script uses those to fetch short-lived access tokens from \KC whenever it needs one. That's one HTTP request, no redirects, no login page.
+
+This is better than handing out one long-lived token for two reasons: a leaked token stops working after a few minutes, and you can cut off access at any time by disabling the client (or regenerating its secret), without touching anything else.
+
+Here is what you (or rather, the administrator for the \KWARC \KC, which is probably also you, dear reader) need to do:
+
+\begin{enumerate}
+	\item \textbf{Create a client for the script}\\
+	In the realm the service belongs to (for the LMP, that's \texttt{kwarc-alea}), go to ``Clients'' and create a new one. Name it after whoever or whatever is going to use it. Switch \emph{client authentication} ON, and under ``Authentication flow'' tick \emph{only} ``Service accounts roles''. Everything else (standard flow, direct access grants, \dots) stays off, so nobody can ever log in through this client with a browser.
+
+	\item \textbf{Give it the right audience}\\
+	Under the new client's ``Client scopes'' tab, open \texttt{<name>-dedicated} and add a mapper of type ``Audience''. Put the service's name as ``Included Custom Audience'' (for the LMP: \texttt{learner-model}) and make sure ``Add to access token'' is on.
+
+	\item \textbf{Hand over the credentials}\\
+	The secret is on the client's ``Credentials'' tab. Treat it like a password: send it via a secure channel, not in a plain e-mail, and certainly never commit it to a git repository.
+\end{enumerate}
+
+The researcher's script then does something like this:
+
+\begin{lstlisting}[language=shell]
+TOKEN=$(curl -s
+  https://keycloak.kwarc.info/realms/kwarc-alea/protocol/openid-connect/token
+  -d grant_type=client_credentials
+  -d client_id=<name>
+  -d client_secret="$CLIENT_SECRET"
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+
+curl -H "Authorization: Bearer $TOKEN" https://lmp.alea.education/...
+\end{lstlisting}
+
+The token is valid for as long as any other access token, so 15 minutes at the time of writing. Longer-running scripts should simply fetch a new one whenever they get a 401, or before every batch.
+
+You might wonder how this request gets past \OAUTHPROXY, seeing as the script has no session cookie. It doesn't have to: for every domain behind \OAUTHPROXY, the generated \TRAEFIK config contains an extra router that sends requests with an \texttt{Authorization: Bearer \dots} header straight to the application, skipping \OAUTHPROXY entirely. That means that the application is the only thing standing between such a request and its data, which brings us to:
+
+\paragraph{What the service has to do}
+The service now sees two kinds of tokens, and it needs to tell them apart.
+
+\begin{itemize}
+	\item It has to read the token from the \texttt{Authorization} header (stripping the \texttt{Bearer} prefix) as well as from \texttt{X-Auth-Request-Access-Token}, and verify it in exactly the same way (see Section \ref{sec:backend-verify}).
+	
+	\item The \texttt{azp} field says which client the token was issued to: \texttt{oauth2-proxy-alea} for users coming through the browser and name you picked for the script.
+	A service account's token also has a \texttt{sub}, but it belongs to the client's technical user, not to any learner.
+	
+	\item Most importantly: always authorise by \texttt{azp} (or, even better, by role if the client got one), never authorise by just having a valid token or not. Users must never get research-wide access, and we also don't want to treat research tokens as if it were a learner.
+\end{itemize}
+
+\subsection{How do I control the session length?}
+
+A browser login passes through three layers, and each has its own clock. Most of what you want to control is in \KC: select your realm, then ``Realm Settings'' and finally ``Sessions''.
+
+\textbf{SSO Session Idle} is how long a user may be inactive before their \KC session ends. Every request a logged-in user makes keeps it alive, because \OAUTHPROXY refreshes their tokens with \KC every few minutes while they're active. At the time of writing, this value is 7 days.
+
+\textbf{SSO Session Max} is the hard limit. After this time, the \KC session ends no matter how active the user is. At the time of writing, this is 30 days.
+
+On top of that, \OAUTHPROXY's own session cookie lasts 7 days from login. With \TRAEFIK, this cookie is not renewed in the browser, so after 7 days every user is sent back to \KC once. If their \KC session is still alive, this happens without them noticing.
+
+When a session ends, the user doesn't necessarily see a login form. They are passed on to the next layer (Keycloak, then the CDI Keycloak, then the FAU IdM), and only where no session is left do they have to type their credentials again.
+
+There is another concept worth knowing about here: Access Token Lifespan (under ``Tokens''). This determines how long a single access token, the JWT that backends receive, stays valid. At the time of writing, this is 15 minutes. Users don't notice it when one runs out, because \OAUTHPROXY fetches a new token in the background every four minutes.
+
+What this means for locking someone out: if you disable or delete a user in \KC, their browser session stops working within four minutes (whenever \OAUTHPROXY next refreshes). A token that someone manually copied out of a request stays valid until it expires, at most 15 minutes, because backends check tokens without asking \KC.
+
+\newpage
+\section{APPENDIX 1: Anatomy of a \KC access token}
+\label{sec:appendix1}
+
+Authentication in this setup involves \KC access tokens at several points, including points where apps like \ALEA or the \LMP need to read information from them and verify their authenticity.
+That makes them worthy of a closer look.
+\medskip
+
+For an idea of what one of these access token would look like, take this (fake) example:
+\bigskip
+
+\begin{lstlisting}[language=json]
+{
+  "exp": 1794086070,
+  "iat": 1794085170,
+  "jti": "onrtna:7c1e94d2-5a3f-4b8e-9f20-6d4c8a1b3e57",
+  "iss": "https://keycloak.kwarc.info/realms/kwarc-alea",
+  "aud": [
+    "app-alea",
+    "learner-model",
+    "account"
+  ],
+  "sub": "0d9b2f6e-3c71-4a58-8e2d-b47f15c9a603",
+  "typ": "Bearer",
+  "azp": "oauth2-proxy-alea",
+  "sid": "Xq7LmR2vTn9KcW4pZs8hJd3F",
+  "acr": "1",
+  "realm_access": {
+    "roles": [
+      "offline_access",
+      "uma_authorization",
+      "default-roles-kwarc-alea"
+    ]
+  },
+  "resource_access": {
+    "account": {
+      "roles": [
+        "manage-account",
+        "manage-account-links",
+        "view-profile"
+      ]
+    }
+  },
+  "scope": "openid email profile",
+  "email_verified": true,
+  "eppn": "4d5554a2127c61fc66f956bcad2560e56d181bc0a9539da80d7d48c1e03884dc@fau.de",
+  "name": "Erika Mustermann",
+  "preferred_username": "erika.mustermann@fau.de",
+  "given_name": "Erika",
+  "family_name": "Mustermann",
+  "email": "erika.mustermann@fau.de"
+}
+\end{lstlisting}
+\bigskip
+
+These tokens are generated by the \KWARC \KC (when finishing a login process and on every refresh for as long as the session lasts) and kept in the \OAUTHPROXY \REDIS database on \ELIZAVM.
+\medskip
+
+The interesting fields (besides the obvious ones at the bottom that give personal information about the user) are \texttt{iss}, \texttt{exp} and \texttt{aud}. The \texttt{iss} (the ``issuer'') has to be \emph{exactly} equal to the one given above (modulo different realm at the end for your app), i.e. \texttt{"https://keycloak.kwarc.info/realms/kwarc-alea"} (to make sure we're not accepting tokens from another realm). The \texttt{exp} field gives the expiry date (as UNIX timestamp), if this is in the past, then the request needs to be rejected. Under the \texttt{aud} field (for ``audience''), it should read something that you recognise as associated with your particular neck of the woods (for example, the \LMP is looking for \texttt{"learner-model"}). This is just so that tokens that were issued for a specific client cannot be used for services they were not meant for.
+
+If \TRAEFIK notices that an incoming request wants to access a route protected by \OAUTHPROXY and the user already is logged in (as in, there is such a token on file and its valid still), it will attach this token to the request in the \XAUTHHEADER header so that the (presumably) backend that catches the request can read it.
+\bigskip
+
+The token is not sent via plain text (or rather, plain JSON) but would be JWT-encoded (signed, not encrypted). So it could look like this (not real data):
+
+\begin{verbatim}
+ x-auth-request-access-token: 
+eyJhbGciOiJSUzI1NiIsImtpZCI6IjdNM0dLTU9RWWVkQmFqQUsyVDk2ZkVNVDM2QW5PNVY2eGxjLWU3UjFENTQi
+LCJ0eXAiOiJKV1QifQ.eyJleHAiOjE3OTQwODYwNzAsImlhdCI6MTc5NDA4NTE3MCwianRpIjoib25ydG5hOjdjM
+WU5NGQyLTVhM2YtNGI4ZS05ZjIwLTZkNGM4YTFiM2U1NyIsImlzcyI6Imh0dHBzOi8va2V5Y2xvYWsua3dhcmMua
+W5mby9yZWFsbXMva3dhcmMtYWxlYSIsImF1ZCI6WyJhcHAtYWxlYSIsImxlYXJuZXItbW9kZWwiLCJhY2NvdW50I
+l0sInN1YiI6IjBkOWIyZjZlLTNjNzEtNGE1OC04ZTJkLWI0N2YxNWM5YTYwMyIsInR5cCI6IkJlYXJlciIsImF6c
+CI6Im9hdXRoMi1wcm94eS1hbGVhIiwic2lkIjoiWHE3TG1SMnZUbjlLY1c0cFpzOGhKZDNGIiwiYWNyIjoiMSIsI
+nJlYWxtX2FjY2VzcyI6eyJyb2xlcyI6WyJvZmZsaW5lX2FjY2VzcyIsInVtYV9hdXRob3JpemF0aW9uIiwiZGVmY
+XVsdC1yb2xlcy1rd2FyYy1hbGVhIl19LCJyZXNvdXJjZV9hY2Nlc3MiOnsiYWNjb3VudCI6eyJyb2xlcyI6WyJtY
+W5hZ2UtYWNjb3VudCIsIm1hbmFnZS1hY2NvdW50LWxpbmtzIiwidmlldy1wcm9maWxlIl19fSwic2NvcGUiOiJvc
+GVuaWQgZW1haWwgcHJvZmlsZSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJlcHBuIjoiNGQ1NTU0YTIxMjdjNjFmY
+zY2Zjk1NmJjYWQyNTYwZTU2ZDE4MWJjMGE5NTM5ZGE4MGQ3ZDQ4YzFlMDM4ODRkY0BmYXUuZGUiLCJuYW1lIjoiR
+XJpa2EgTXVzdGVybWFubiIsInByZWZlcnJlZF91c2VybmFtZSI6ImVyaWthLm11c3Rlcm1hbm5AZmF1LmRlIiwiZ
+2l2ZW5fbmFtZSI6IkVyaWthIiwiZmFtaWx5X25hbWUiOiJNdXN0ZXJtYW5uIiwiZW1haWwiOiJlcmlrYS5tdXN0Z
+XJtYW5uQGZhdS5kZSJ9.xBkHtWTLb1C_6s4wO8X8qsyotxO4mxoQF7nqEsqnc5eBDQd4tf7ndB6xAjnMbAZG-
+OsXEjuY-OJYKBaBY9NkVUI4oVEKRprBL5Wjad4e6ymzXpol6tO_RcQ--nh4JZ6KMQxcfobwmzq86cOFAGagwS6rM
+rgvnsYeA8x_haJ1A8EnY3oAeEovZOOB4ONX4BGbQjA4rXq5ZmAuLo9qJvZ5y5JWmre037lN6H1AS9qSt0blGmrdB
+c7j4jkG6lkVqX0gova99voRA5ik48Os6h3k_znvIY4FXZzhETq6IglhY5rV8fE5Kw2_VkJIputL7zn5cWqNKKWGw
+nH_zkl3NV3THw
+\end{verbatim}
+
+Eagle-eyed readers will have spotted that this is in three parts, separated by full stops.
+Those are the three different parts of a JWT: header, payload (which you see above) and signature.
+
+The header carries information about what algorithm was used to generate the signature and (under \texttt{kid} which of the realms keys actually signed it).
+It looks something like this when decoded:
+
+\begin{lstlisting}[language=json]
+{
+  "alg": "RS256",
+  "kid": "7M3GKMOQYedBajAK2T96fEMT36AnO5V6xlc-e7R1D54",
+  "typ": "JWT"
+}
+\end{lstlisting}
+
+The last part is the actual signature. The public key to verify this can only ever come from the known and trusted \KC-URL for your realm ending in \texttt{/certs} (see Section \ref{sec:backend-verify}, page \pageref{sec:backend-verify}).
+
+\begin{lstlisting}[language=json,firstnumber=1]
+{
+  "e":   "AQAB",
+  "kty": "RSA",
+  "n":   "yeawtGLREB5QnxEgQofuUsN2kHfETjyJh9NCLPJWXFXXTo_fCsrHN5KRp6Rg7dBsCc5h9yCKDp
+          CzpteLqZUo9eAM7LLbPqRwwwUSV03SOgBryX7-yF36fdJBgA8ixKIqRfr9OoGOTs4v-ZCNlAUek
+          3mGIqX4S0tLN6IFGRQwm1xzfYbnseuxhCg2yHPjXg722Nr8bwbQ81SX9obLSGsu22WnAD871hk8
+          ZACtqJTyNpaRvHCensn9qfKFd2IjZZvwFTwrMoVEk4h-8L8_IY_9FIt-ct0EHW9UxC6gdSCYXdvI
+          4RfVrIDK8TEiPZXYvJnis8v4tWWsEfPhPIRC2EGXlQ"
+}
+\end{lstlisting}
+
+Anyone who wants to verify the authenticity of the token can do so by chucking these elements into their favourite JWT library along with the public keys from \KC and should make sure to always reject tokens who fail this test.
+
+\newpage
+\section{APPENDIX 2: Generated Configuration Files}
+\label{sec:appendix-configs}
+
+\subsection{\OAUTHPROXY config}
+
+This is what a generated YAML file for an \OAUTHPROXY instance might look like.
+The uppercase variable names are taken from the \texttt{.env} file and are not repeated here for security purposes.
+
+\begin{lstlisting}[language=yaml]
+name: auth
+
+x-oauth2-proxy: &oauth2-proxy
+  image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.5
+  restart: unless-stopped
+  depends_on: [redis]
+  networks: [traefik, auth]
+
+services:
+
+  oauth2-proxy-alea:
+    <<: *oauth2-proxy
+    container_name: oauth2-proxy-alea
+    environment:
+      OAUTH2_PROXY_CLIENT_SECRET: ${ALEA_CLIENT_SECRET:?missing in .env}
+      OAUTH2_PROXY_COOKIE_SECRET: ${ALEA_COOKIE_SECRET:?missing in .env}
+    command:
+      - --provider=keycloak-oidc
+      - --oidc-issuer-url=https://keycloak.kwarc.info/realms/kwarc-alea
+      - --client-id=oauth2-proxy-alea
+      - --code-challenge-method=S256
+      - --http-address=0.0.0.0:4180
+      - --reverse-proxy=true
+      - --trusted-proxy-ip=${TRAEFIK_SUBNET}
+      - --upstream=static://202
+      - --skip-provider-button=true
+      - --email-domain=*
+      - --whitelist-domain=keycloak.kwarc.info
+      - --set-xauthrequest=true
+      - --pass-access-token=true
+      - --cookie-name=_oauth2_alea
+      - --cookie-secure=true
+      - --cookie-expire=168h
+      - --cookie-refresh=4m
+      - --session-store-type=redis
+      - --redis-connection-url=redis://redis:6379/0
+      - --api-route=^/api/
+
+  redis:
+    image: docker.io/library/redis:8-alpine
+    container_name: auth-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [auth]
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK}
+  auth:
+    internal: true
+
+\end{lstlisting}
+
+
+
+\subsection{\TRAEFIK config}
+
+Here's what a generated config file for \TRAEFIK might look like:
+
+\begin{lstlisting}[language=yaml]
+http:
+  routers:
+    alea-new.kwarc.info:
+      rule: Host(`alea-new.kwarc.info`)
+      entryPoints: websecure
+      service: "proxy_alea-new.kwarc.info"
+      tls:
+        certResolver: kwarcresolver
+  services:
+    proxy_alea-new.kwarc.info:
+      loadBalancer:
+        servers:
+        - url: "http://10.188.48.205:3300/"
+\end{lstlisting}
+
+\newpage
+\section{APPENDIX 3: Terminology \& Players}
+\label{sec:appendix-terminology-players}
+
+\subsection{Organisations \& People}
+
+If you are reading this documentation, I assume you have a good idea about what the FAU and \KWARC are.
+So I will limit myself to the following:
+
+\begin{itemize}
+	\item	\textbf{CDI}\\
+	        Short for ``\textbf{C}ompetence Center Research \textbf{D}ata and \textbf{I}nformation''\\
+			\url{https://www.cdi.fau.de/}
+\end{itemize}
+
+People involved in this that are:
+
+\begin{itemize}
+    \item 	\textbf{Jonas Betzendahl} (any/all), \texttt{jonas.betzendahl@fau.de}\\
+			The original author of this document, also the person who set up this entire set up in autumn 2026.
+
+	\item 	\textbf{Johanna Vittinghoff} (she/her), \texttt{johanna.vittinghoff@fau.de}\\
+			System administrator for \KWARC. Not directly involved in this setup, but responsible for the involved VMs and other infrastructure. Be nice to her, or else!
+			
+	\item	\textbf{CDI SSO Team}, \texttt{cdi-sso@fau.de}\\
+	        The person who helped us during setup was Tom Wiesing (who also did a lot of the original setup for the \KWARC infrastructure), but he no longer works there at the time of writing of this document. He reassures me that the rest of the team knows about us and our use cases and will be happy and able to help us if anything comes up.
+\end{itemize}
+
+\subsection{Virtual Machines}
+
+The following virtual machines play a role in our setup:
+
+\begin{itemize}
+	\item	\ELIZAVM\\
+			Ingress machine, all requests for the ecosystem land here first.
+	
+	\item	\LMPVM\\
+			Virtual machine that is access restricted to ``proper'' FAU employees (i.e. no contractors) and can therefore host sensitive personal data like application data or learner information for \ALEA.
+			This is where the \LMP lives, for example.
+			
+	\item	\CORTANAVM\\
+			Virtual machine that is also open to contractors.
+			Hence, there should be no storage for sensitive data on this machine.
+			\ALEA and \FLAMS live here.		
+\end{itemize}
+
+\subsection{Lexicon}
+
+\begin{itemize}
+    \item	\textbf{API Route}\\
+			In our lingo, specifically, an API route is a route of an application that is intended to be used by an API, not by browsers. Specifically, if the request does not have the proper headers, an API note will just return a 401 error instead of redirecting to the login page. 
+			
+	\item	\textbf{IdM}\\
+			Short for ``Identity Management''. In this context, usually refers to the FAU SSO service.
+
+	\item	\KC\\
+			A piece of software we use to authenticate
+			
+	\item	\textbf{Realm}\\
+			The same \KC instance can be used to authenticate several different categories of apps/users.
+			
+			For example, everything around \url{alea.education} is one realm.
+			The \texttt{JupyterHub} setup for the IWGS lecture is another, as they do not share logins or sessions.
+	
+	\item	\textbf{SSO}\\
+			Short for ``Single Sign-On''.
+			An authentication solution where users can login (``sign-on'') into different services run by different people with one shared access point, such as the university IdM.
+			
+	
+\end{itemize}
+
+\end{document}

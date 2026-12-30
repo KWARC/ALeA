@@ -801,7 +801,11 @@ function WelcomeScreen({
   }, []);
 
   useEffect(() => {
-    getCourseIdsForEnrolledUser(currentTerm).then((c) => setEnrolledCourseIds(c.enrolledCourseIds));
+    getCourseIdsForEnrolledUser(currentTerm)
+      .then((c) => setEnrolledCourseIds(c.enrolledCourseIds))
+      .catch(() => {
+        /* anonymous or blocked user: no enrolled courses */
+      });
   }, [currentTerm]);
 
   const isFAUId = isCampus;

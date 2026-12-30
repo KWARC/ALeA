@@ -2,6 +2,7 @@ import LockIcon from '@mui/icons-material/Lock';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
 import { Box, CircularProgress, Tooltip, tooltipClasses, Typography } from '@mui/material';
 import { getAcl, getAclUserDetails } from '@alea/spec';
+import { personLabel } from '@alea/utils';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 interface AclDetails {
@@ -15,7 +16,7 @@ function AclHoverPopup({ aclId }: { aclId: string }) {
   const [aclDetails, setAclDetails] = useState<AclDetails | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [directMembersNamesAndIds, setDirectMembersNamesAndIds] = useState<
-    { fullName: string; userId: string }[]
+    { fullName: string; userId: string; email: string }[]
   >([]);
   const [accessDenied, setAccessDenied] = useState(false);
 
@@ -101,7 +102,7 @@ function AclHoverPopup({ aclId }: { aclId: string }) {
           <Typography color="text.secondary">Direct Members:</Typography>
           {directMembersNamesAndIds.map((member) => (
             <Typography fontSize={14} key={member.userId}>
-              {member.fullName == '' ? <i>unknown</i> : member.fullName} ({member.userId})
+              {personLabel(member)}
             </Typography>
           ))}
         </Box>

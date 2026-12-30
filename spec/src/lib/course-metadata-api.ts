@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { publicRouteRequest } from './public-route';
 export interface LectureSchedule {
   lectureDay: string;
   venue?: string;
@@ -204,10 +205,10 @@ export async function getCourseInfoMetadata(
   courseId: string,
   instanceId: string
 ): Promise<CourseInfoMetadata | null> {
-  const response = await axios.get(`${COURSE_METADATA_BASE_URL}/get-course-info-metadata`, {
-    params: { courseId, instanceId },
-  });
-  return response.data;
+  return publicRouteRequest<CourseInfoMetadata | null>(
+    'course-metadata/get-course-info-metadata',
+    { params: { courseId, instanceId } }
+  );
 }
 
 export async function getCourseIdsByUniversity(

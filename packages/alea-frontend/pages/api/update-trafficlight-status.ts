@@ -15,7 +15,7 @@ export default async function handler(
   const updateResult = await executeAndEndSet500OnError(
     `INSERT INTO userInfo (userId, firstName, lastName, showTrafficLight)
     VALUES (?, ?, ?, ?)
-    ON DUPLICATE KEY UPDATE firstName=VALUES(firstName), lastName=VALUES(lastName), showTrafficLight=VALUES(showTrafficLight);`,
+    ON DUPLICATE KEY UPDATE showTrafficLight=VALUES(showTrafficLight);`,
     [userId, givenName, sn, trafficStatus],
     res
   );

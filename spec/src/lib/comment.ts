@@ -108,15 +108,6 @@ export interface UserInformation {
   cdiEmailPending?: boolean;
 }
 
-export interface UserSignUpDetail {
-  firstName: string;
-  lastName: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-  verificationToken: string;
-}
-
 export interface BlogPost {
   title: string;
   body: string;

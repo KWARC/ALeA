@@ -64,6 +64,7 @@
     "htmlparser2": "^8.0.1",
     "ical-generator": "^9.0.0",
     "ioredis": "^5.4.1",
+    "jose": "^6.3.1",
     "jsonwebtoken": "^9.0.2",
     "jsqr": "^1.4.0",
     "markdown-it": "^14.3.3",

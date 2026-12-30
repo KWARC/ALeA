@@ -13,11 +13,16 @@ import Checkbox from '@mui/material/Checkbox';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
-import { BloomDimension, CardsWithSmileys, SmileyLevel, smileyToLevel } from '@alea/spec';
+import {
+  BloomDimension,
+  CardsWithSmileys,
+  getCardsWithSmileys,
+  SmileyLevel,
+  smileyToLevel,
+} from '@alea/spec';
 import { SafeHtml, useIsLoggedIn } from '@alea/react-utils';
 import { ConfigureLevelSlider } from '@alea/stex-react-renderer';
 import { Window, stableShuffle } from '@alea/utils';
-import axios from 'axios';
 import { useRouter } from 'next/router';
 import { Dispatch, Fragment, SetStateAction, useEffect, useState } from 'react';
 import { getLocaleObject } from '../lang/utils';
@@ -380,11 +385,10 @@ export function DrillConfigurator({ courseId }: { courseId: string }) {
   useEffect(() => {
     if (!courseId) return;
     setIsLoading(true);
-    axios
-      .get(`/api-public/get-cards-with-smileys/${courseId}`)
-      .then((r) => {
+    getCardsWithSmileys(courseId)
+      .then((cards) => {
         setIsLoading(false);
-        setCourseCards(r.data);
+        setCourseCards(cards);
       })
       .catch((e) => {
         if (e.response.status === 404) router.push('/');

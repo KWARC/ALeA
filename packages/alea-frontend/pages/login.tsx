@@ -1,28 +1,19 @@
 import {
-  Autocomplete,
+  Alert,
   Box,
   Button,
   FormControl,
   InputLabel,
+  Link,
   MenuItem,
   Select,
-  TextField,
   Typography,
 } from '@mui/material';
-import {
-  fakeLoginUsingRedirect,
-  logInUser,
-  loginUsingRedirect,
-  logout,
-} from '@alea/spec';
-import { IS_SERVER, isFakeXxxSuffix, setCookie } from '@alea/utils';
-import EmailIcon from '@mui/icons-material/Email';
+import { loginUsingRedirect, logout } from '@alea/spec';
+import { IS_SERVER, SUPPORT_EMAIL } from '@alea/utils';
 import { NextPage } from 'next';
-import Image from 'next/image';
-import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useIsLoggedIn } from '@alea/react-utils';
-import { useReducer, useState } from 'react';
 import { getLocaleObject } from '../lang/utils';
 import MainLayout from '../layouts/MainLayout';
 import styles from '../styles/utils.module.scss';
@@ -35,13 +26,8 @@ const PresetPersonas = [
   { label: 'blank', info: 'Empty learner model' },
 ];
 
-const FakeIdPresets = [
-  { label: 'abc', info: 'test user' },
-  { label: 'xyz', info: 'test user' },
-];
-
-export function LoginInfoBox() {
-  const { login: t, logInSystem: l } = getLocaleObject(useRouter());
+function LoginInfoBox() {
+  const { login: t } = getLocaleObject(useRouter());
   return (
     <Box className={styles['descriptive-box']}>
       <MdViewer content={t.notesHeader} />
@@ -94,39 +80,10 @@ export function PersonaChooser({
   );
 }
 const LoginPage: NextPage = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const { loggedIn } = useIsLoggedIn();
   const router = useRouter();
-  const [fakeIdSuffix, setFakeIdSuffix] = useState('');
   const returnBackUrl = router.query.target as string;
-  const [clickCount, updateClickCount] = useReducer((x) => x + 1, 0);
-  const fakeLogin = clickCount >= 1;
   const { login: t } = getLocaleObject(router);
-  const handleEmailChange = (event) => {
-    setEmail(event.target.value);
-  };
-
-  const handlePasswordChange = (event) => {
-    setPassword(event.target.value);
-  };
-
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    try {
-      const access_token = (await logInUser(email, password)).access_token;
-      if (!access_token?.length) throw new Error('No access token');
-      setCookie('access_token', access_token);
-      window.location.replace(returnBackUrl || '/');
-    } catch (error) {
-      if (error?.response?.status === 401) {
-        alert('Invalid email or password');
-      } else {
-        alert('Something went wrong');
-      }
-      console.error('Error:', error);
-    }
-  };
 
   if (loggedIn && !IS_SERVER) router.push('/');
   return (
@@ -141,182 +98,46 @@ const LoginPage: NextPage = () => {
             backgroundColor: 'background.paper',
           }}
         >
-          <br />
-          {!loggedIn && fakeLogin && (
-            <Autocomplete
-              id="free-solo-demo"
-              freeSolo
-              getOptionLabel={(option) =>
-                typeof option === 'string' ? option : option.label
-              }
-              inputValue={fakeIdSuffix}
-              onInputChange={(event, newInputValue) => {
-                setFakeIdSuffix(newInputValue.replace(/[^a-zA-Z0-9]/g, '').slice(0, 3));
-              }}
-              sx={{ my: '10px' }}
-              options={FakeIdPresets}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="FakeId"
-                  inputProps={{ ...params.inputProps, maxLength: 3 }}
-                />
-              )}
-              renderOption={(props, option) => (
-                <Box component="li" {...props}>
-                  {option.label}&nbsp;<i>({option.info})</i>
-                </Box>
-              )}
-            />
-          )}
           {loggedIn ? (
             <>
               {t.alreadyLoggedIn}
-              <Button
-                fullWidth
-                variant="contained"
-                size="large"
-                sx={{ w: '100%' }}
-                onClick={() => logout()}
-              >
+              <Button fullWidth variant="contained" size="large" onClick={() => logout()}>
                 {t.logout}
               </Button>
             </>
           ) : (
             <>
-              <Button
-                fullWidth
-                variant="contained"
-                size="large"
-                onClick={() => {
-                  if (fakeLogin) {
-                    if (!isFakeXxxSuffix(fakeIdSuffix)) {
-                      alert(t.fakeIdFormat);
-                      return;
-                    }
-                    fakeLoginUsingRedirect(fakeIdSuffix, undefined, returnBackUrl);
-                  } else {
-                    loginUsingRedirect(returnBackUrl);
-                  }
-                }}
+              <Alert
+                severity="error"
+                sx={{ mb: 2, border: '1px solid', borderColor: 'error.main' }}
               >
-                {fakeLogin ? (
-                  t.fakeLogin
-                ) : (
-                  <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    <Image
-                      src="https://community.fau.de/wp-content/themes/community.fau-erlangen/img/FAU_Logo_Bildmarke.svg"
-                      alt="FAU icon"
-                      width={30}
-                      height={32}
-                      style={{ filter: 'brightness(0) invert(1)' }}
-                    />
-                    <span style={{ marginLeft: '10px' }}>{t.fauLogin}</span>
-                  </Box>
-                )}
-              </Button>
-              <Box
-                sx={{
-                  fontFamily: 'Roboto',
-                  color: 'text.secondary',
-                  marginTop: '10px',
-                }}
-              >
-                <span
-                  style={{ display: 'inline' }}
-                  onDoubleClick={updateClickCount}
+                <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t.fauStudentsTitle}</Typography>
+                <MdViewer content={t.fauStudents} />
+                <Button
+                  fullWidth
+                  variant="contained"
+                  size="large"
+                  sx={{ mt: 2 }}
+                  onClick={() => loginUsingRedirect(returnBackUrl)}
                 >
-                  {t.warning + ' : '}
-                </span>
-                <span>{t.logoutWarning}</span>
-                <br />
-                <br />
-                <Box display="flex" sx={{ margin: '25px 0px' }}>
-                  <hr
-                    style={{ marginRight: '10px', backgroundColor: 'currentColor', opacity: 0.3 }}
-                  />
-                  <span
-                    style={{
-                      fontWeight: 'bold',
-                      color: 'inherit',
-                      fontSize: '20px',
-                    }}
-                  >
-                    OR
-                  </span>
-                  <hr
-                    style={{ marginLeft: '10px', backgroundColor: 'currentColor', opacity: 0.3 }}
-                  />
-                </Box>
-                <Box
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                  }}
-                >
-                  <TextField
-                    label="Email Address"
-                    id="outlined-basic-email"
-                    variant="outlined"
-                    margin="normal"
-                    fullWidth
-                    required
-                    value={email}
-                    onChange={handleEmailChange}
-                  />
-                  <TextField
-                    label="Password"
-                    id="outlined-basic-password"
-                    variant="outlined"
-                    margin="normal"
-                    fullWidth
-                    required
-                    type="password"
-                    value={password}
-                    onChange={handlePasswordChange}
-                  />
-                  <Button
-                    variant="contained"
-                    color="primary"
-                    style={{ width: '100%', marginTop: 20 }}
-                    onClick={handleSubmit}
-                    sx={{
-                      padding: '10px 20px',
-                    }}
-                  >
-                    <EmailIcon sx={{ marginRight: '10px' }} />
-                    {t.loginWithEmail}
-                  </Button>
-                  <br />
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      marginTop: 10,
-                      textAlign: 'center',
-                      color: 'text.primary',
-                    }}
-                  >
-                    <Link href="/forgot-password">Forgot your password?</Link>
-                  </Typography>
-                  <br />
-                  <Typography sx={{ color: 'text.primary', marginBottom: '25px' }}>
-                    Do not have an account?{' '}
-                    <Link
-                      href="/signup"
-                      style={{ width: '100%', color: 'inherit' }}
-                    >
-                      Sign Up
-                    </Link>
-                  </Typography>
-                </Box>
-              </Box>
-              <br />
-              <LoginInfoBox />
+                  {t.logIn}
+                </Button>
+              </Alert>
+              <Typography sx={{ mt: 2 }}>
+                {t.support} <Link href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</Link>
+              </Typography>
+              {/* The markdown renderer sets its own paragraph size, so shrink it here instead of via variant. */}
+              <Typography component="div" sx={{ mt: 2, '& p': { fontSize: '0.875rem', mb: 0 } }}>
+                <MdViewer content={t.nonFauStudents} />
+              </Typography>
+              <Typography sx={{ color: 'text.secondary', my: 2 }}>
+                {t.warning + ' : ' + t.logoutWarning}
+              </Typography>
             </>
           )}
         </Box>
         <br />
+        <LoginInfoBox />
       </Box>
     </MainLayout>
   );

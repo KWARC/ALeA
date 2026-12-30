@@ -6,6 +6,7 @@ import {
 } from '@alea/node-utils';
 import { getQuizPhase } from '@alea/quiz-utils';
 import { ALL_DIMENSIONS, Phase, ProblemAnswerEvent, QuizWithStatus } from '@alea/spec';
+import { ALEA_BACKEND_CLIENT_ID, serviceTokenProvider } from '@alea/utils';
 import { config as loadEnv } from 'dotenv';
 import { convert } from 'html-to-text';
 import { readFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ const DRY_RUN = true;
 const LOCK = 'syncQuizResultsToLmp';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REQUEST_INTERVAL_MS = 1_000;
-const REQUEST_TIMEOUT_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 const RESPONSE_LOG_INTERVAL_MS = 60_000;
 
 let syncInProgress = false;
@@ -32,7 +33,7 @@ type Grade = {
   postedTimestamp: Date | null;
 };
 
-type Delivery = { endpoint: URL; authorization: string };
+type Delivery = { endpoint: URL; getToken: (signal?: AbortSignal) => Promise<string> };
 type Query = <T>(sql: string, parameters?: string[]) => Promise<T>;
 type TrackingFiles = ReturnType<typeof quizLmpTrackingFiles>;
 const manualReleaseTimes = new WeakMap<QuizWithStatus, number | undefined>();
@@ -51,9 +52,18 @@ function deliveryConfig(): Delivery {
   if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password) {
     throw new Error('NEXT_PUBLIC_LMP_URL must be an HTTP(S) URL without credentials');
   }
-  const authorization = process.env.LMP_QUIZ_AUTHORIZATION?.trim();
-  if (!authorization) throw new Error('Set LMP_QUIZ_AUTHORIZATION');
-  return { endpoint: new URL('/lmp/input/events', base), authorization };
+  const { KEYCLOAK_ISSUER, ALEA_BACKEND_CLIENT_SECRET } = process.env;
+  if (!KEYCLOAK_ISSUER || !ALEA_BACKEND_CLIENT_SECRET) {
+    throw new Error('Set KEYCLOAK_ISSUER and ALEA_BACKEND_CLIENT_SECRET');
+  }
+  return {
+    endpoint: new URL('/lmp/input/events', base),
+    getToken: serviceTokenProvider(
+      KEYCLOAK_ISSUER,
+      ALEA_BACKEND_CLIENT_ID,
+      ALEA_BACKEND_CLIENT_SECRET
+    ),
+  };
 }
 
 function findManualRelease(quiz: QuizWithStatus): number | undefined {
@@ -349,13 +359,15 @@ async function deliverQuiz(params: {
         console.log(`[${quiz.id}] ${payload}`);
         continue;
       }
+      // Outside the try: without a token the run stops, and no event is marked as failed.
+      const token = await delivery.getToken(signal);
       let statusCode: number | undefined;
       try {
         const startedAt = performance.now();
         const response = await fetch(delivery.endpoint, {
           method: 'POST',
           headers: {
-            Authorization: delivery.authorization,
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify(payload),

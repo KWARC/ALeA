@@ -9,6 +9,7 @@ import {
   validateMemberAndAclIds,
 } from '../acl-utils/acl-common-utils';
 import { recomputeMemberships } from './recompute-memberships';
+import { unknownUserIds } from '../person-utils';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (!checkIfPostOrSetError(req, res)) return;
@@ -20,6 +21,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!(await isCurrentUserMemberOfAClupdater(id,res, req))) return res.status(403).end();
   if (!(await validateMemberAndAclIds(memberUserIds, memberACLIds))) {
     return res.status(422).send('Invalid items');
+  }
+  // Only NEW members must have an account: older entries may not have one, and must not block an edit.
+  const current = await executeAndEndSet500OnError<{ memberUserId: string | null }[]>(
+    'SELECT memberUserId FROM ACLMembership WHERE parentACLId=?',
+    [id],
+    res
+  );
+  if (!current) return;
+  const members = new Set(current.map((m) => m.memberUserId));
+  if ((await unknownUserIds(memberUserIds.filter((m: string) => !members.has(m)))).length) {
+    return res.status(422).send({ message: 'Some new members have no account.' });
   }
   const result = await executeTxnAndEndSet500OnError(
     res,

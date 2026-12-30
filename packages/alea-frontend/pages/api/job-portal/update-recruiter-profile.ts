@@ -5,12 +5,12 @@ import {
   checkIfPostOrSetError,
   executeAndEndSet500OnError,
   executeDontEndSet500OnError,
-  userHasIdmAccount,
+  isFauIdmUser,
 } from '../comment-utils';
 
-export async function checkIfUserExistsOnJPOrSet500OnError(userId: string, res) {
+export async function checkIfUserExistsOnJPOrSet500OnError(userId: string, req: NextApiRequest, res) {
   let tableToCheck;
-  if (await userHasIdmAccount(userId)) {
+  if (await isFauIdmUser(req)) {
     tableToCheck = 'studentProfile';
   } else {
     tableToCheck = 'recruiterProfile';
@@ -35,7 +35,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     { orgId: organizationId }
   );
   if (!userId) return;
-  const userExists = await checkIfUserExistsOnJPOrSet500OnError(userId, res);
+  const userExists = await checkIfUserExistsOnJPOrSet500OnError(userId, req, res);
   if (!userExists) return;
   const result = await executeAndEndSet500OnError(
     `UPDATE recruiterProfile 

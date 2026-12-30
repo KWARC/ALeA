@@ -50,10 +50,18 @@ export const en = {
   login: {
     alreadyLoggedIn: 'You are already logged in.',
     logout: 'Logout',
-    fauLogin: 'Log in with FAU IdM',
-    loginWithEmail: 'Log in with EMAIL',
-    fakeLogin: 'Fake User Login',
-    fakeIdFormat: 'Fake id must be exactly 3 characters (e.g. abc).',
+    logIn: 'Log in',
+    fauStudentsTitle: 'Studying at FAU? Sign in with the FAU login',
+    fauStudents:
+      'On the next page, click **Sign in with FAU IdM via CDI**. When you are asked for your email ' +
+      'address there, enter your **@fau.de address** and confirm it with the link that Keycloak emails ' +
+      'you. With any other email address ALeA cannot match your account to the previous one: **your ' +
+      'previous grades and data are lost**.',
+    nonFauStudents:
+      '**Did you log in with an email address and password before?** Your old password no longer works. ' +
+      'Register on the next page with the **same email address as before**, otherwise you start with an ' +
+      'empty account. Do **not** use an @fau.de address there: that address is only for the FAU login.',
+    support: 'Trouble signing in? Write to',
     warning: 'Warning',
     logoutWarning: 'Logging out from FAU IdM-Portal will NOT log you out here.',
     notesHeader:
@@ -432,45 +440,24 @@ export const en = {
     editHomework: 'Edit homework',
     deleteHomework: 'Delete homework',
   },
-  logInSystem: {
-    reset404: 'User not found.',
-    reset409: 'Password reset token not set.',
-    reset400: 'Invalid token',
-    reset410: 'Password reset link has expired.',
-    reset200: 'Password updated successfully.',
-    passwordConfirm: 'Password and Confirm Password should be the same',
-    passwordRegex:
-      'Password must contain at least one uppercase letter, one lowercase letter, one digit, and be at least 8 characters long',
-    invalidEmail: 'Invalid email address',
-    signUpEmail: 'Sign up to ALᴇA with your email address',
-    signUp: 'SIGN UP',
-    alreadyAccount: 'Already have an account?',
-    logIn: 'Log in',
-    link: 'Link',
-    verify200: 'Email Verified Successfully.',
-    verify400: 'Invalid userId or verification token',
-    signUp200: 'User Created Successfully',
-    signUp400: 'Email already exists',
-    verifcationMessage:
-      'Your email awaits verification. Tap the button to initiate the process and receive the verification email.',
-    sendVerifcationBtn: 'Send Verification Email',
-    verificationEmail: 'Verification email sent successfully',
-    somethingWentWrong: 'Something went wrong please try again',
+  accountBlock: {
+    pendingTitle: 'Your account is being moved',
+    pending: 'Moving your data to your new sign-in did not finish. Please try again in a minute.',
+    blockedTitle: 'Your account needs help from support',
+    blocked: 'Your data could not be moved to your new sign-in automatically. Please write to us.',
+    retry: 'Try again',
   },
-  collectEmail: {
-    title: 'Confirm your email',
-    bodyIdm: 'Enter your FAU email (@fau.de). We will send a verification link.',
-    bodyFake: 'Enter any email we can send a verification link to.',
-    emailLabel: 'Email',
-    firstNameLabel: 'First name',
-    lastNameLabel: 'Last name',
-    invalidEmail: 'Enter a valid email address',
-    requireFau: 'Use a FAU email address (@fau.de)',
-    submit: 'Send verification email',
-    resend: 'Resend verification email',
-    checkInbox:
-      'Check your inbox and open the verification link. This page will continue when the address is verified.',
-    error: 'Something went wrong. Please try again.',
+  emailPolicy: {
+    title: 'Please correct your email address',
+    EMAIL_UNVERIFIED: 'Your account needs a verified email address.',
+    EMAIL_MUST_BE_FAU: 'You signed in with FAU single sign-on. Your email address must end in @fau.de.',
+    EMAIL_MUST_NOT_BE_FAU:
+      'Only FAU single sign-on accounts may use an @fau.de email address. Use a different address, or sign in with FAU single sign-on.',
+    currentEmail: 'Current email address',
+    correct: 'Correct my email address',
+    signInAgain: 'After correcting it, sign out and sign in again.',
+    signOut: 'Sign out',
+    support: 'Need help? Write to',
   },
   practiceProblems: {
     practiceProblems: 'Practice Problems',
