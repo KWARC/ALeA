@@ -1,6 +1,16 @@
-import { Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  FormControl,
+  InputLabel,
+  Link,
+  MenuItem,
+  Select,
+  Typography,
+} from '@mui/material';
 import { loginUsingRedirect, logout } from '@alea/spec';
-import { IS_SERVER } from '@alea/utils';
+import { IS_SERVER, SUPPORT_EMAIL } from '@alea/utils';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
 import { useIsLoggedIn } from '@alea/react-utils';
@@ -97,25 +107,37 @@ const LoginPage: NextPage = () => {
             </>
           ) : (
             <>
-              <Button
-                fullWidth
-                variant="contained"
-                size="large"
-                onClick={() => loginUsingRedirect(returnBackUrl)}
+              <Alert
+                severity="error"
+                sx={{ mb: 2, border: '1px solid', borderColor: 'error.main' }}
               >
-                {t.logIn}
-              </Button>
-              <Box sx={{ color: 'text.primary', mt: 2 }}>
-                <MdViewer content={t.formerPasswordUsers} />
-              </Box>
+                <Typography sx={{ fontWeight: 'bold', mb: 0.5 }}>{t.fauStudentsTitle}</Typography>
+                <MdViewer content={t.fauStudents} />
+                <Button
+                  fullWidth
+                  variant="contained"
+                  size="large"
+                  sx={{ mt: 2 }}
+                  onClick={() => loginUsingRedirect(returnBackUrl)}
+                >
+                  {t.logIn}
+                </Button>
+              </Alert>
+              <Typography sx={{ mt: 2 }}>
+                {t.support} <Link href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</Link>
+              </Typography>
+              {/* The markdown renderer sets its own paragraph size, so shrink it here instead of via variant. */}
+              <Typography component="div" sx={{ mt: 2, '& p': { fontSize: '0.875rem', mb: 0 } }}>
+                <MdViewer content={t.nonFauStudents} />
+              </Typography>
               <Typography sx={{ color: 'text.secondary', my: 2 }}>
                 {t.warning + ' : ' + t.logoutWarning}
               </Typography>
-              <LoginInfoBox />
             </>
           )}
         </Box>
         <br />
+        <LoginInfoBox />
       </Box>
     </MainLayout>
   );

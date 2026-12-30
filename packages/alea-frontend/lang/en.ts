@@ -51,8 +51,17 @@ export const en = {
     alreadyLoggedIn: 'You are already logged in.',
     logout: 'Logout',
     logIn: 'Log in',
-    formerPasswordUsers:
-      '**Did you log in with an email address and password before?** Your old password no longer works. Register on the next page with the **same email address as before**, otherwise you start with an empty account. If that address ends in @fau.de, use the FAU login instead. Trouble signing in? Write to [achugh@sophize.com](mailto:achugh@sophize.com).',
+    fauStudentsTitle: 'Studying at FAU? Sign in with the FAU login',
+    fauStudents:
+      'On the next page, click **Sign in with FAU IdM via CDI**. When you are asked for your email ' +
+      'address there, enter your **@fau.de address** and confirm it with the link that Keycloak emails ' +
+      'you. With any other email address ALeA cannot match your account to the previous one: **your ' +
+      'previous grades and data are lost**.',
+    nonFauStudents:
+      '**Did you log in with an email address and password before?** Your old password no longer works. ' +
+      'Register on the next page with the **same email address as before**, otherwise you start with an ' +
+      'empty account. Do **not** use an @fau.de address there: that address is only for the FAU login.',
+    support: 'Trouble signing in? Write to',
     warning: 'Warning',
     logoutWarning: 'Logging out from FAU IdM-Portal will NOT log you out here.',
     notesHeader:

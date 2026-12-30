@@ -204,9 +204,9 @@ otherwise be enough).
 ends in `@fau.de`.
 - FAU IdM users with a non-`@fau.de` email in Keycloak (for example a private address) are blocked until they
 change it. Before the switch the app already forced IdM users to a `@fau.de` address, so this should be rare.
-- Email-password users who registered with an `@fau.de` address (the old flow allowed it) cannot be local
-accounts any more. They must sign in with FAU SSO, which then pairs by the same email. See
-[problem 14](#problems-and-risks).
+- Email-password users who registered with an `@fau.de` address (the flow before `2024-03-21` allowed it) cannot
+be local accounts any more. The production audit found one such row and it was corrected, so there are none
+now ([problem 14](#problems-and-risks)). The login page therefore no longer warns about `@fau.de` addresses.
 
 ---
 
@@ -287,14 +287,29 @@ tell those people (the numbers decide whether a mail campaign is needed):
     ```sql
     -- email-password accounts with an @fau.de address (must now use FAU SSO)
     SELECT COUNT(*) FROM userInfo
-     WHERE idmId IS NULL AND saltedPassword IS NOT NULL AND LOWER(email) LIKE '%@fau.de';
+     WHERE saltedPassword IS NOT NULL AND TRIM(saltedPassword) <> ''
+       AND ( LOWER(TRIM(COALESCE(email, ''))) LIKE '%@fau.de'
+          OR LOWER(TRIM(userId))             LIKE '%@fau.de' );
     -- real IdM accounts whose stored email is NOT @fau.de (should be 0 by the old rule)
     SELECT COUNT(*) FROM userInfo
      WHERE idmId IS NOT NULL AND idmId NOT LIKE 'fake\_%' AND email IS NOT NULL
        AND LOWER(email) NOT LIKE '%@fau.de';
     ```
 
-    Both find no accounts (checked in production). Fake users are not audited because they cease to exist.
+    The first query reads **both** `email` and `userId`: signup before `2024-03-21` stored the address only in
+    `userId`, so `email` is `NULL` on those rows, and `update-user-profile` could put an arbitrary address in
+    `email` later. "Has a password" is `saltedPassword` non-empty, which is `hasPassword` in `decidePairing`.
+    Fake users are not audited because they cease to exist.
+
+    **Result (30 Dec 2026):** the first query found **one** row, `melika.moniri.m@gmail.com` with an unverified
+    `melika.monir@fau.de`. It was corrected in place — `UPDATE userInfo SET email = userId WHERE userId =
+    'melika.moniri.m@gmail.com' AND idmId IS NULL AND saltedPassword IS NOT NULL AND LOWER(TRIM(COALESCE(email,
+    ''))) LIKE '%@fau.de'` — leaving `isVerified = 0`. That is fine for pairing: a password row pairs with a
+    non-FAU user **even if never verified** ([pairing rule](#pairing-rule)). Left as it was, the row would have
+    hit `account_type_mismatch` and become a `conflict` on that person's first SSO login. The re-run returns
+    **0**, so no password account uses an `@fau.de` address any more, and the F4 dry run (24 Dec backup) was
+    taken **before** this correction. The second query finds no accounts. Because of this result the login page
+    no longer tells former password users that an `@fau.de` address must use the FAU login (C12).
 15. **LMP down means users stay blocked.** Because a user is blocked until `set-alias` succeeds, an LMP
 outage during the first days blocks every user who has not migrated yet. Check LMP availability before the
 cutover, and watch `userMigration` for rows stuck in `comments_rekeyed` or `grading_rekeyed`.
@@ -385,7 +400,7 @@ piece is used.
 | C9 | ✅ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token). Done | C2 |
 | C10 | ✅ | Send the Keycloak token to LMP as `Bearer`: the user's own token from `lmp-redirect` and `get-cards-with-smileys`, a service account's in `syncQuizResultsToLmp`. **Code only, not yet tried against LMP** | E2, E9 to verify |
 | C11 | ✅ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2 and the "being migrated" / "needs support" screens with C8. | C2, E5 |
-| C12 | ✅ | Frontend: login/logout use the Keycloak proxy endpoints. `/login` is one button plus a note for former password users. Removed the signup, reset-password, forgot-password and verify pages and the old password routes. Logout is unchanged (see E8). Done and reviewed | |
+| C12 | ✅ | Frontend: login/logout use the Keycloak proxy endpoints. `/login` is one button plus a note for former password users (no `@fau.de` warning any more, see [problem 14](#problems-and-risks)). Removed the signup, reset-password, forgot-password and verify pages and the old password routes. Logout is unchanged (see E8). Done and reviewed | |
 | C13 | ✅ | People are added by name or email (sys-admins: part of either; other managers: the exact email; never a typed id), member and excused lists show name and email, and the end-of-semester CSV has `name`, `email`, `fau_login` columns (`fau_login` only for accounts from before the cutover). Done and reviewed | |
 | C14 | ✅ | Names: take them from the token for new rows, keep stored names unless empty ([problem 8](#problems-and-risks)). Done with C9 | |
 | C16 | ✅ | Public routes that need the user (comment reads, course info). Fixed on `keycloak` only: on `main` the IdM cookie reaches `/api-public/` | See [problem 10](#problems-and-risks) |
@@ -433,7 +448,7 @@ Until LMP's `set-mapping` is deployed (E1), set `KEYCLOAK_SKIP_SET_ALIAS=1` on s
 
 | ID | Status | Task | Owner |
 | --- | --- | --- | --- |
-| F1 | ✅ | Run the email audit queries ([problem 14](#problems-and-risks)) on production. Both find no accounts | dev |
+| F1 | ✅ | Run the email audit queries ([problem 14](#problems-and-risks)) on production. The second finds no accounts; the first found one `@fau.de` password account, corrected on 30 Dec, and finds none now | dev |
 | F4 | ✅ | Dry run on the 24 Dec production backup, on a local MariaDB 11.8 with `set-mapping` faked (30 Dec, [results](#dry-run-results-f4)) | dev |
 | F6 | ✅ | Backup and restore [rehearsed](./database-backup/database-backup-and-restore.md) on staging (25 Dec): the `mariadb-backup` restore matched every ALeA table. A backup of production was also taken (549 MB, not restored) | admin |
 | F8 | ⏳ | Push `keycloak` and start the code freeze. (`/api-public` is on both branches and `main` is merged into `keycloak`) | dev |
