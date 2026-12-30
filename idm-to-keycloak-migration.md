@@ -399,7 +399,7 @@ piece is used.
 | D2 | ✅ | Concurrency test: many parallel first requests for one `sub` provision exactly once |
 | D3 | ✅ | Failure injection: LMP unreachable after `grading_rekeyed`, crash between the comments DB and the grading DB |
 | D4 | ⬜ | Staging test with a real paired user end to end ([steps](#staging-test-d4)). Needs a Keycloak test user whose email matches a staging `userInfo` row |
-| D5 | ✅ | Rehearse rollback on a local DB: `KEYCLOAK_DB_TEST=1 npx jest -c packages/nodejs-scripts/jest.config.ts`. It refuses to run on a DB with migrations of its own. The dry run on the production snapshot ([switchover](./idm-to-keycloak-switchover.md)) is still to do |
+| D5 | ✅ | Rehearse rollback on a local DB: `KEYCLOAK_DB_TEST=1 npx jest -c packages/nodejs-scripts/jest.config.ts`. It refuses to run on a DB with migrations of its own. Also rehearsed on production data ([F4](#dry-run-results-f4)) |
 | D6 | ✅ | Token verification with real signatures (`keycloak-token.spec.ts`): forged, expired, wrong issuer or audience and unsigned tokens are rejected. A token must carry an expiry |
 
 #### Staging test (D4)
@@ -434,12 +434,26 @@ Until LMP's `set-mapping` is deployed (E1), set `KEYCLOAK_SKIP_SET_ALIAS=1` on s
 | ID | Status | Task | Owner |
 | --- | --- | --- | --- |
 | F1 | ✅ | Run the email audit queries ([problem 14](#problems-and-risks)) on production. Both find no accounts | dev |
-| F4 | ⛔ | Dry run on a snapshot of both production databases: pair a sample, time one re-key, compare counts, test resume at every status. ⛔ No snapshot available for now | dev |
+| F4 | ✅ | Dry run on the 24 Dec production backup, on a local MariaDB 11.8 with `set-mapping` faked (30 Dec, [results](#dry-run-results-f4)) | dev |
 | F6 | ✅ | Backup and restore [rehearsed](./database-backup/database-backup-and-restore.md) on staging (25 Dec): the `mariadb-backup` restore matched every ALeA table. A backup of production was also taken (549 MB, not restored) | admin |
 | F8 | ⏳ | Push `keycloak` and start the code freeze. (`/api-public` is on both branches and `main` is merged into `keycloak`) | dev |
 | F9 | ✅ | Apply migration `20261218120000_add_user_migration` to production (additive, safe for `main`) | dev |
 
 Until the cutover, keep `/collect-email` and the CSV email fill running. They are the only source of verified emails.
+
+#### Dry run results (F4)
+
+- 2085 accounts. Predicted first sign-in, assuming the Keycloak email is the stored one: 1870 pair, 206 have no email
+  and would start empty (203 of them IdM), 9 are conflicts (5 account type mismatch, 4 unverified IdM account).
+- All 1870 migrated and then reversed without errors. Row counts matched per account in 32 columns. After the reversal
+  only `userMigration` and the JSON spacing of 7 `courseMetadata.instructors` values differed from the start.
+- Failures injected at four steps all resumed on retry. Recovery from `conflict` was not tested.
+- Local timings, before the `grading` query used the index: one first sign-in about 0.5 s (max 3.8 s), 30 at once up
+  to 12.7 s, rollback of all 1870 14 minutes.
+- Most of that time was `WHERE TRIM(userId)=?` scanning `grading`. It is now `WHERE userId=?` (no id in the backup had
+  surrounding whitespace). On generated data of the same size the step fell from 266 ms to 4 ms (median), 30 at once
+  from 9.8 s to 0.3 s. The full dry run was not repeated after this change.
+- Some rows are under ids that have no account and never move, for example 26,888 `grading` rows under 185 ids.
 
 ### G. Cutover and after
 
@@ -450,7 +464,7 @@ Until the cutover, keep `/collect-email` and the CSV email fill running. They ar
 | G3 | ⬜ | At the rollback deadline: merge `keycloak` into `main` |
 | G4 | ⬜ | Cleanup release, only after the permanent merge (G3): remove obsolete code, routes, scripts and schema ([What becomes obsolete](#what-becomes-obsolete)), such as `cdiId`, `unverifiedUsers` and the password columns. Schema drops are a separate release. Delete `fake_*` rows |
 | G5 | ⬜ | Remove the `AUTH-DEBUG-LOG` lines and `auth-debug.ts` (they log email and IP addresses, also in production until then) |
-| G6 | ⬜ | Instructors announce after the winter break (after 7 Jan 2027), several times: sign in at least 2 days before a quiz, or you cannot take it. A first sign-in locks all of `grading` while that user is re-keyed, so first sign-ins must not pile up during a quiz |
+| G6 | ⬜ | Instructors announce after the winter break (after 7 Jan 2027), several times: sign in at least 2 days before a quiz, or you cannot take it. A first sign-in re-keys that user's data before they can continue |
 | G7 | ⬜ | The other screens that still show ids (announcements, peer review, cheatsheets, quiz feedback, job portal, own profile header) |
 
 ### Critical path

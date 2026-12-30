@@ -131,7 +131,10 @@ export async function rekeyCommentsUserId(run: RunSql, fromId: string, toId: str
   }
 }
 
-/** The grading DB is a separate database, so it cannot join the comments transaction. */
+/**
+ * The grading DB is a separate database, so it cannot join the comments transaction.
+ * No TRIM on userId: it would stop MySQL from using the index and scan the whole table.
+ */
 export async function rekeyGradingUserId(run: RunSql, fromId: string, toId: string) {
-  await run(`UPDATE grading SET userId=? WHERE TRIM(userId)=?`, [toId, fromId]);
+  await run(`UPDATE grading SET userId=? WHERE userId=?`, [toId, fromId]);
 }
