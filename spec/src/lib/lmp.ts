@@ -1,6 +1,8 @@
-import axios, { AxiosError } from 'axios';
+import axios from 'axios';
 import { isFakeXxxSuffix } from '@alea/utils';
 import { LoType } from './flams';
+import type { CardsWithSmileys } from './next-api';
+import { publicRouteRequest } from './public-route';
 
 export type CognitiveValueConfidence = NumericCognitiveValues;
 
@@ -347,23 +349,17 @@ export async function lmpRequest(
   data?: any
 ) {
   try {
-    const resp = await axios.post(`/api-public/lmp-redirect`, {
-      server,
-      apiUrl,
-      requestType,
-      defaultVal,
-      data,
+    return await publicRouteRequest<any>('lmp-redirect', {
+      method: 'POST',
+      data: { server, apiUrl, requestType, defaultVal, data },
     });
-    return resp.data;
   } catch (err) {
-    const error = err as Error | AxiosError;
-    console.error('LMP Request Unauthorized:', error);
-    if (axios.isAxiosError(error)) {
-      if (error.response?.status === 401) {
-        logoutAndGetToLoginPage();
-      }
-    }
+    console.error('LMP request failed:', err);
   }
+}
+
+export async function getCardsWithSmileys(courseId: string) {
+  return publicRouteRequest<CardsWithSmileys[]>(`get-cards-with-smileys/${courseId}`);
 }
 
 export function cleanupNumericCognitiveValues(dim: NumericCognitiveValues): NumericCognitiveValues {

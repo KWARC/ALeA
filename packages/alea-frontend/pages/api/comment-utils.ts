@@ -135,6 +135,14 @@ function getAccessTokenFromRequest(req: NextApiRequest): string | undefined {
 }
 
 /**
+ * The request's token, to pass on to another service (LMP) as `Authorization: Bearer`. Only for a verified,
+ * migrated user: LMP must not see a new id before `set-alias` has told it about the old one.
+ */
+export async function getTokenToForward(req: NextApiRequest): Promise<string | undefined> {
+  return (await getJwtUserInfo(req)) ? getAccessTokenFromRequest(req) : undefined;
+}
+
+/**
  * Verifies the Keycloak access token (X-Auth-Request-Access-Token or Bearer) and returns the user.
  * userId is the `sub` claim (the keycloak id), see idm-to-keycloak-migration.md.
  */

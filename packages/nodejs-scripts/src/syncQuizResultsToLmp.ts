@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import mysql from 'serverless-mysql';
+import { serviceTokenProvider } from './keycloakServiceToken';
 import { countEventStatuses, quizLmpTrackingFiles, QuizTracking } from './quizLmpTrackingFile';
 
 const DRY_RUN = true;
@@ -32,7 +33,7 @@ type Grade = {
   postedTimestamp: Date | null;
 };
 
-type Delivery = { endpoint: URL; authorization: string };
+type Delivery = { endpoint: URL; getToken: (signal?: AbortSignal) => Promise<string> };
 type Query = <T>(sql: string, parameters?: string[]) => Promise<T>;
 type TrackingFiles = ReturnType<typeof quizLmpTrackingFiles>;
 const manualReleaseTimes = new WeakMap<QuizWithStatus, number | undefined>();
@@ -51,9 +52,14 @@ function deliveryConfig(): Delivery {
   if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password) {
     throw new Error('NEXT_PUBLIC_LMP_URL must be an HTTP(S) URL without credentials');
   }
-  const authorization = process.env.LMP_QUIZ_AUTHORIZATION?.trim();
-  if (!authorization) throw new Error('Set LMP_QUIZ_AUTHORIZATION');
-  return { endpoint: new URL('/lmp/input/events', base), authorization };
+  const { KEYCLOAK_ISSUER, LMP_SYNC_CLIENT_ID, LMP_SYNC_CLIENT_SECRET } = process.env;
+  if (!KEYCLOAK_ISSUER || !LMP_SYNC_CLIENT_ID || !LMP_SYNC_CLIENT_SECRET) {
+    throw new Error('Set KEYCLOAK_ISSUER, LMP_SYNC_CLIENT_ID and LMP_SYNC_CLIENT_SECRET');
+  }
+  return {
+    endpoint: new URL('/lmp/input/events', base),
+    getToken: serviceTokenProvider(KEYCLOAK_ISSUER, LMP_SYNC_CLIENT_ID, LMP_SYNC_CLIENT_SECRET),
+  };
 }
 
 function findManualRelease(quiz: QuizWithStatus): number | undefined {
@@ -349,13 +355,15 @@ async function deliverQuiz(params: {
         console.log(`[${quiz.id}] ${payload}`);
         continue;
       }
+      // Outside the try: without a token the run stops, and no event is marked as failed.
+      const token = await delivery.getToken(signal);
       let statusCode: number | undefined;
       try {
         const startedAt = performance.now();
         const response = await fetch(delivery.endpoint, {
           method: 'POST',
           headers: {
-            Authorization: delivery.authorization,
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify(payload),

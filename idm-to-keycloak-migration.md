@@ -264,15 +264,15 @@ Remove after the cutover, in this order. Do not delete before all affected users
 8. **Names.** Keycloak tokens carry names (the old plan assumed none). Keycloak puts the names in the token (confirmed, Q8). Open point: source of truth when the
    token name and the stored name differ. Proposal: names come from
    the token for **new** rows; existing rows keep their stored names unless empty.
-9. **LMP and the Keycloak token.** ALeA's calls to LMP (`lmp-redirect`, `get-cards-with-smileys`,
-   `syncQuizResultsToLmp`) still send the old `access_token` cookie. They must forward the Keycloak token
-   (audience `learner-model`). This is already listed as broken in `keycloak-test-limitations.md`.
+9. **LMP and the Keycloak token.** LMP needs `Authorization: Bearer <token>` with audience `learner-model`.
+   `lmp-redirect` and `get-cards-with-smileys` pass on the user's token; `syncQuizResultsToLmp` has no user and
+   signs in as a Keycloak service account (C10).
 10. **Public routes cannot see the user.** The `/api-public/` routes are outside the proxy gate and get no
     token. That includes the "mixed" routes (`get-comments`, `get-course-info-metadata`, …) and anything
     that talks to LMP on behalf of the user. See [api-public-split.md](./api-public-split.md).
     **Fixed for the four routes that use our own database (C16):** each also answers at `/api/public/…`, which is
     behind the gate, so a logged-in browser calls that address and anonymous visitors keep `/api-public/…`
-    (`publicRouteRequest` in `spec/src/lib/public-route.ts`). The LMP routes are C10.
+    (`publicRouteRequest` in `spec/src/lib/public-route.ts`). The LMP routes do the same (C10).
 11. **Email-password users.** **Decided:** the existing bcrypt hashes are never used again. These users get a
     Keycloak local account (self-registration with the same, verified email, or a password reset in Keycloak),
     and are then paired by that email like everyone else. Keycloak must therefore allow self-registration and
@@ -383,7 +383,7 @@ piece is used.
 | C7 | ✅ | Refresh the in-memory ACL membership cache for the user after `done` Done and reviewed (not called until C8). Relies on production running ONE process with the in-memory cache (confirmed 24 Dec) | |
 | C8 | ✅ | Run the migration on the first request, make parallel requests wait, block with a clear message if it fails. Done and reviewed. `set-alias` fails until C6, and the userMigration table (F9) must exist, or users are blocked | C4 |
 | C9 | ✅ | Provision new users (no old row): create `userInfo(userId = sub)` from the token (names from token). Done | C2 |
-| C10 | ⛔ | Forward the Keycloak token to LMP (`lmp-redirect`, `get-cards-with-smileys`, `syncQuizResultsToLmp`) instead of the old `access_token` cookie | ⛔ LMP accepts audience `learner-model` |
+| C10 | ✅ | Send the Keycloak token to LMP as `Bearer`: the user's own token from `lmp-redirect` and `get-cards-with-smileys`, a service account's in `syncQuizResultsToLmp`. **Code only, not yet tried against LMP** | E2, E9 to verify |
 | C11 | ✅ | Frontend: replace the page with the policy message and correction link, "sign out and sign in again" prompt, "being migrated" message. The policy screen is done with C2 and the "being migrated" / "needs support" screens with C8. | C2, E5 |
 | C12 | ✅ | Frontend: login/logout use the Keycloak proxy endpoints. `/login` is one button plus a note for former password users. Removed the signup, reset-password, forgot-password and verify pages and the old password routes. Logout is unchanged (see E8). Done and reviewed | |
 | C13 | ✅ | People are added by name or email (sys-admins: part of either; other managers: the exact email; never a typed id), member and excused lists show name and email, and the end-of-semester CSV has `name`, `email`, `fau_login` columns (`fau_login` only for accounts from before the cutover). Done and reviewed | |
@@ -412,20 +412,22 @@ Until LMP's `set-alias` exists (C6), set `KEYCLOAK_SKIP_SET_ALIAS=1` on staging.
 4. "Edit Profile": the email is read-only, and a FAU user's names are too (C17).
 5. Log in as a person with no old account. Expect a new, empty account and no `userMigration` row.
 6. Log in with an email that breaks the policy. Expect the correction message and no new `userInfo` row.
-7. With LMP ready: unset the switch, repeat 2 with another user, and check their learner data.
+7. Open the flash cards and your learner data; the server log must show no `LMP request failed`.
+8. With `set-alias` ready: unset the switch, repeat 2 with another user, and check their learner data.
 
 ### E. Other teams
 
 | ID | Status | Task | Owner | Blocker / note |
 | --- | --- | --- | --- | --- |
 | E1 | ⛔ | Expose `set-alias(oldId, newId)` on LMP (idempotent, 4xx on conflict) | LMP team | ⛔ Contract is agreed ([Q3](#decisions-18-dec-2026)). Confirm it is **deployed** |
-| E2 | ⛔ | LMP accepts Keycloak tokens (audience `learner-model`) and, during the rollback window, the old ones | LMP team | ⛔ |
+| E2 | ⬜ | LMP accepts Keycloak tokens (audience `learner-model`) and, during the rollback window, the old ones | LMP team | The Keycloak docs say LMP expects `learner-model`. Verify with a real call on staging, and that `NEXT_PUBLIC_LMP_URL` points to that LMP |
 | E3 | ⬜ | Realm `kwarc-alea` in production: duplicate emails off, names required, self-registration and password reset on, email verification on | Keycloak owner | Promised ([Q8](#decisions-18-dec-2026)). Verify on the production realm |
 | E4 | ⬜ | Production audience mapper (`app-alea`) and the `eppn` mapper | Keycloak owner | |
 | E5 | ✅ | The **email correction link** | Keycloak owner | Received 30 Dec: <https://keycloak.kwarc.info/realms/kwarc-alea/account/>. Hard-coded as `EMAIL_CORRECTION_URL` |
 | E6 | ⬜ | Traefik: `/api/` behind ForwardAuth for production, anonymous API calls answer 401, `X-Auth-Request-Access-Token` forwarded, public prefix `/api-public/` unprotected | Admin | Verified on staging only |
 | E7 | ⬜ | Production env vars: `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `NEXT_PUBLIC_SITE_VERSION` | dev + admin | `_env.production` has no `KEYCLOAK_*` lines yet |
 | E8 | ⬜ | **Logout:** `/oauth2/sign_out` leaves the Keycloak session alive, so the next "Log in" is silent (risk on shared computers; nobody can switch accounts). Ask about ending it, for example oauth2-proxy's `backend-logout-url` (7.6 or newer, untested) | Keycloak owner + admin | Decide before the cutover |
+| E9 | ⬜ | Service account for the quiz sync (audience `learner-model`); LMP lets it write events for other learners. Set `LMP_SYNC_CLIENT_ID` and `LMP_SYNC_CLIENT_SECRET` where the script runs | Keycloak owner + LMP team | Needed before the sync goes live (it is still a dry run) |
 
 ### F. Before the cutover
 
@@ -453,7 +455,7 @@ Until the cutover, keep `/collect-email` and the CSV email fill running. They ar
 
 ### Critical path
 
-The cutover is blocked by: the LMP `set-alias` endpoint and Keycloak-token support, the
+The cutover is blocked by: the LMP `set-alias` endpoint, the
 Keycloak production realm settings, and the forward migration code (section C, the biggest piece of work).
 Everything in sections C and D can start now.
 

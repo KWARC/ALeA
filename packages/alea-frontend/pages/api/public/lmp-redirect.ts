@@ -1,6 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { checkIfPostOrSetError } from '../comment-utils';
+import { checkIfPostOrSetError, getTokenToForward } from '../comment-utils';
 
 const SERVER_TO_ADDRESS = {
   lmp: process.env['NEXT_PUBLIC_LMP_URL'],
@@ -17,7 +17,7 @@ export async function lmpRedirect(
 ) {
   if (!token) return defaultVal;
   const headers = {
-    Authorization: `JWT ${token}`,
+    Authorization: `Bearer ${token}`,
   };
   const serverAddress = SERVER_TO_ADDRESS[server];
   const fullUrl = `${serverAddress}/${apiUrl}`;
@@ -32,7 +32,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!checkIfPostOrSetError(req, res)) return;
   try {
     const { server, apiUrl, requestType, defaultVal, data } = req.body;
-    const token = req.cookies?.access_token;
+    // The Keycloak token is for LMP only, never for the old auth server.
+    const token = server === 'lmp' ? await getTokenToForward(req) : undefined;
     const result = await lmpRedirect(
       server,
       apiUrl,
@@ -45,6 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } catch (err) {
     const error = err as Error | AxiosError;
     if (axios.isAxiosError(error)) {
+      console.error('LMP request failed:', req.body?.apiUrl, error.response?.status ?? error.code);
       return res.status(error.response?.status || 500).json({
         error: error.response?.data || 'Internal Server Error',
       });

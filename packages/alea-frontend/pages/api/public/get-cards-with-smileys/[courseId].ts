@@ -7,6 +7,7 @@ import {
   SmileyCognitiveValues,
 } from '@alea/spec';
 import { getAllCoursesFromDb } from '../get-all-courses';
+import { getTokenToForward } from '../../comment-utils';
 import { lmpRedirect } from '../lmp-redirect';
 
 export const EXCLUDED_CHAPTERS = ['Preface', 'Administrativa', 'Resources'];
@@ -80,7 +81,7 @@ async function getUriSmileysBackend(concepts: string[], token: string) {
 
 export default async function handler(req, res) {
   const { courseId } = req.query;
-  const token = req.cookies?.access_token;
+  const token = await getTokenToForward(req);
   const courses = await getAllCoursesFromDb();
   const courseInfo = courses[courseId];
   if (!courseInfo) {
@@ -101,12 +102,12 @@ export default async function handler(req, res) {
   for (const chapter of Object.keys(cards)) {
     conceptUris.push(...(cards[chapter]?.cardUris.map((c) => c.conceptUri) || []));
   }
-  let smileyValues: Map<string, SmileyCognitiveValues>;
+  // Smileys are optional: without them the cards still work.
+  let smileyValues = new Map<string, SmileyCognitiveValues>();
   try {
-    smileyValues = token ? await getUriSmileysBackend(conceptUris, token) : new Map();
+    if (token) smileyValues = await getUriSmileysBackend(conceptUris, token);
   } catch (err) {
-    console.error('Error fetching smiley values from LMP:', err);
-    return res.status(500).send('Error fetching smiley values');
+    console.error('Error fetching smiley values from LMP:', (err as Error)?.message);
   }
   const output: CardsWithSmileys[] = [];
   for (const sectionTitle of Object.keys(cards)) {

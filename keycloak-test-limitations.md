@@ -54,7 +54,7 @@ issuer's JWKS, check `iss`/`aud`. Locally we fake the *infrastructure*, not the 
 | `NEXT_PUBLIC_CDI_AUTH` | Must stay off. The `cdi` / `unverifiedUsers` code paths are untested. | Obsolete. The flag, `cdiId` and `unverifiedUsers` are removed. |
 | Fake users | Local dev only (fake `/oauth2/start`, ids `fake_xxx`). Not available on staging/prod. | Fake users cease to exist in production. The local fake issuer stays a developer tool. |
 | Email + password users | Do not work (login form, signup, reset password). | Become Keycloak local accounts with a new password (old bcrypt hashes are never used), paired to their old row by verified email. |
-| LMP / learner model | Broken. LMP no longer gets the old `access_token` cookie. `lmp-redirect`, `gpt-redirect`, `get-cards-with-smileys` and `spec` `getUserInfo()` return defaults or fail. LMP must accept the Keycloak token (`aud` `learner-model`). | LMP verifies Keycloak tokens. |
+| LMP / learner model | ALeA sends the Keycloak token as `Bearer`; not yet tried against LMP. The local fake issuer's tokens are not accepted by LMP. `gpt-redirect` and `spec` `getUserInfo()` (old auth server) still return defaults or fail. | LMP verifies Keycloak tokens. |
 | Authorisation by `azp` | Not done. Any valid token for the audience is treated as a learner. Service-account tokens (doc 5.5) are not distinguished. | Authorise by `azp` / role. |
 | Public routes and users | Public routes (`/api-public/*`) cannot see the user (no header). Mixed routes (`get-comments`, ...) always return the anonymous payload. | Decide per route: move behind the gate, or read the proxy session. |
 | Cross-domain auth | `NEXT_PUBLIC_NON_FAU_DOMAIN`/`FAU_DOMAIN` flow is dead. The env vars must be unset on staging. | Re-evaluate. |
