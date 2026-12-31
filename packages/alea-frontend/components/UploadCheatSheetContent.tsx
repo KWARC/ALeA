@@ -152,6 +152,8 @@ export interface UploadCheatSheetContentProps {
   universityId: string;
   userId: string;
   isInstructor?: boolean;
+  targetUserId?: string;
+  targetWeekId?: string;
   onUploaded: () => void;
   onClose: () => void;
 }
@@ -162,9 +164,12 @@ interface UploadContext {
   status: UploadWindowStatus;
 }
 export function UploadCheatSheetContent({
-  courseId,
-  instanceId,
   isInstructor = false,
+  targetUserId,
+  targetWeekId,
+  instanceId,
+  courseId,
+  universityId,
   onUploaded,
   onClose,
 }: UploadCheatSheetContentProps) {
@@ -247,6 +252,13 @@ export function UploadCheatSheetContent({
         const formData = new FormData();
         formData.append('file', file);
         appendInstructorFields(formData);
+        if (isInstructor && targetUserId && targetWeekId) {
+          formData.append('targetUserId', targetUserId);
+          formData.append('targetWeekId', targetWeekId);
+          formData.append('targetCourseId', courseId);
+          formData.append('targetInstanceId', instanceId);
+          formData.append('targetUniversityId', universityId);
+        }
         return await postScannedCheatSheet(formData);
       } else if (images.length > 0) {
         const pdfBlob = await imagesToPDF(images.map((img) => img.file));
@@ -256,6 +268,13 @@ export function UploadCheatSheetContent({
         const formData = new FormData();
         formData.append('file', pdfFile);
         appendInstructorFields(formData);
+        if (isInstructor && targetUserId && targetWeekId) {
+          formData.append('targetUserId', targetUserId);
+          formData.append('targetWeekId', targetWeekId);
+          formData.append('targetCourseId', courseId);
+          formData.append('targetInstanceId', instanceId);
+          formData.append('targetUniversityId', universityId);
+        }
         return await postScannedCheatSheet(formData);
       }
     },
@@ -423,7 +442,7 @@ export function UploadCheatSheetContent({
 
   return (
     <>
-      {isInstructor && (
+      {isInstructor && !(targetUserId && targetWeekId) && (
         <TextField
           label="Cheatsheet ID "
           placeholder="e.g. a1b2c3d4"
@@ -433,6 +452,11 @@ export function UploadCheatSheetContent({
           onChange={(e) => setManualCheatsheetId(e.target.value)}
           sx={{ mt: 1, mb: 1.5 }}
         />
+      )}
+      {isInstructor && targetUserId && targetWeekId && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          <strong>{targetUserId}</strong> — week <strong>{targetWeekId}</strong>
+        </Alert>
       )}
       <Tabs
         value={tab}

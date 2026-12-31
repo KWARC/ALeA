@@ -29,7 +29,6 @@ interface QRData {
 }
 interface ExtractedFields {
   cheatsheetId?: string;
-  studentName?: string;
   studentId?: string;
   weekId?: string;
   instanceId?: string;
@@ -56,7 +55,7 @@ function sanitize(value: string): string {
     .replace(/^-|-$/g, '');
 } // convert to lowercase, replace non-alphanumerics with "-", collapse duplicates, trim edge "-"
 
-function buildFileName(fields: ExtractedFields, userId: string, checksum: string): string {
+function buildFileName(fields: ExtractedFields, checksum: string): string {
   return (
     [
       sanitize(fields.universityId as string),
@@ -74,6 +73,11 @@ async function parseUpload(req: NextApiRequest): Promise<{
   cheatsheetId?: string;
   courseId?: string;
   instanceId?: string;
+  targetUserId?: string;
+  targetWeekId?: string;
+  targetCourseId?: string;
+  targetInstanceId?: string;
+  targetUniversityId?: string;
 }> {
   const getField = (val: string | string[] | undefined): string | undefined => {
     const raw = Array.isArray(val) ? val[0] : val;
@@ -92,6 +96,11 @@ async function parseUpload(req: NextApiRequest): Promise<{
           cheatsheetId: getField(fields.cheatsheetId),
           courseId: getField(fields.courseId),
           instanceId: getField(fields.instanceId),
+          targetUserId: getField(fields.targetUserId),
+          targetWeekId: getField(fields.targetWeekId),
+          targetCourseId: getField(fields.targetCourseId),
+          targetInstanceId: getField(fields.targetInstanceId),
+          targetUniversityId: getField(fields.targetUniversityId),
         });
       }
     );
@@ -255,7 +264,7 @@ async function extractQRFromImage(buffer: Buffer): Promise<QRData> {
 async function extractFields(
   buffer: Buffer,
   mimetype?: string
-): Promise<{ fields: ExtractedFields; diagnostics: string }> {
+): Promise<{ fields: ExtractedFields }> {
   const pdfMagicBytes = buffer.subarray(0, 4).toString('hex') === '25504446';
   const isPDF = pdfMagicBytes || mimetype?.toLowerCase().includes('pdf');
 
@@ -286,7 +295,7 @@ async function extractFields(
     cheatsheetId: qr.cheatsheetId,
   };
 
-  return { fields, diagnostics: 'QR: ok' };
+  return { fields };
 }
 
 function savePDF(filepath: string, cheatsheetDir: string, fileName: string): void {
@@ -544,25 +553,62 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   let manualCheatsheetId: string | undefined;
   let reqCourseId: string | undefined;
   let reqInstanceId: string | undefined;
+  let targetUserId: string | undefined;
+  let targetWeekId: string | undefined;
+  let targetCourseId: string | undefined;
+  let targetInstanceId: string | undefined;
+  let targetUniversityId: string | undefined;
   try {
     ({
       file,
       cheatsheetId: manualCheatsheetId,
       courseId: reqCourseId,
       instanceId: reqInstanceId,
+      targetUserId,
+      targetWeekId,
+      targetCourseId,
+      targetInstanceId,
+      targetUniversityId,
     } = await parseUpload(req));
   } catch (err: unknown) {
     return res.status(400).send((err as Error)?.message ?? 'Failed to parse form.');
   }
   const buffer = fs.readFileSync(file.filepath);
 
+  const hasTargetFields = Boolean(
+    targetUserId && targetWeekId && targetCourseId && targetInstanceId && targetUniversityId
+  );
+
   let fields: ExtractedFields = {};
-  let diagnostics = 'Manual cheatsheetId';
+  let cheatSheetData: any[] | undefined;
   if (manualCheatsheetId) {
     fields.cheatsheetId = manualCheatsheetId;
+  } else if (hasTargetFields) {
+    const canInstructorUpload = await isUserIdAuthorizedForAny(userId, [
+      {
+        name: ResourceName.COURSE_CHEATSHEET,
+        action: Action.MUTATE,
+        variables: { courseId: targetCourseId, instanceId: targetInstanceId },
+      },
+    ]);
+    if (!canInstructorUpload) {
+      if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
+      return res.status(403).send('Forbidden: Only instructors can upload for another user.');
+    }
+    cheatSheetData = await executeAndEndSet500OnError(
+      `SELECT * FROM CheatSheet WHERE userId = ? AND weekId = ? AND courseId = ? AND instanceId = ? AND universityId = ?`,
+      [targetUserId, targetWeekId, targetCourseId, targetInstanceId, targetUniversityId],
+      res
+    );
+    if (!cheatSheetData) return;
+    if (!cheatSheetData.length) {
+      if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
+      return res.status(404).send('Cheatsheet record not found for target student and week.');
+    }
+    fields.cheatsheetId = cheatSheetData[0].cheatsheetId;
   } else {
     try {
-      ({ fields, diagnostics } = await extractFields(buffer, file.mimetype));
+      ({ fields } = await extractFields(buffer, file.mimetype));
     } catch (err) {
       console.error('Error extracting fields:', err);
       if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
@@ -574,15 +620,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
     return res.status(422).send('Cheatsheet ID not found in QR code.');
   }
-  const cheatSheetData = await executeAndEndSet500OnError(
-    `SELECT * FROM CheatSheet WHERE cheatsheetId = ?`,
-    [cheatsheetId],
-    res
-  );
-  if (!cheatSheetData) return;
-  if (!cheatSheetData.length) {
-    if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
-    return res.status(404).send('Cheatsheet record not found for cheatsheetId.');
+  if (!cheatSheetData) {
+    cheatSheetData = await executeAndEndSet500OnError(
+      `SELECT * FROM CheatSheet WHERE cheatsheetId = ?`,
+      [cheatsheetId],
+      res
+    );
+    if (!cheatSheetData) return;
+    if (!cheatSheetData.length) {
+      if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
+      return res.status(404).send('Cheatsheet record not found for cheatsheetId.');
+    }
   }
   const existingRow = cheatSheetData[0];
 
@@ -604,14 +652,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const instanceMismatch = reqInstanceId && reqInstanceId !== instanceId;
 
   if (manualCheatsheetId && (courseMismatch || instanceMismatch)) {
-    if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
-    return res.status(400).send('Cheatsheet ID does not belong to this course or instance.');
-  }
-
-  if (
-    manualCheatsheetId &&
-    ((reqCourseId && reqCourseId !== courseId) || (reqInstanceId && reqInstanceId !== instanceId))
-  ) {
     if (fs.existsSync(file.filepath)) fs.unlinkSync(file.filepath);
     return res.status(400).send('Cheatsheet ID does not belong to this course or instance.');
   }
@@ -643,8 +683,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const config = await getCheatsheetConfigOrSetError(universityId, courseId, instanceId, res);
   const uploadContext = isInstructor && config ? getUploadContext(weekId, config) : undefined;
   const checksum = generateChecksum(buffer);
-  const fileName = buildFileName(fields, userId, checksum);
-
+  const fileName = buildFileName(fields, checksum);
   try {
     savePDF(file.filepath, CHEATSHEETS_DIR, fileName);
   } catch (err: unknown) {
